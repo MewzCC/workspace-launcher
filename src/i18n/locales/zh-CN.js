@@ -1,5 +1,6 @@
 // 简体中文语言包
 export default {
+  notifications: { label: '操作通知', success: '操作成功', error: '操作失败', warning: '请注意', info: '提示' },
   petImport: {
     installing: '正在使用这个桌宠…',
     waitForModel: '正在加载模型，预览成功后即可使用…',

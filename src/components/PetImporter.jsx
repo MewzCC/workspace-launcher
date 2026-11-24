@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 import React, { useEffect, useRef, useState } from 'react'
 import { Check, Download, FolderOpen, Import, LoaderCircle, Play, RotateCcw } from 'lucide-react'
 import GlowButton from './ui/GlowButton'
@@ -45,7 +46,6 @@ export default function PetImporter({ onImported }) {
   const [replay, setReplay] = useState(0)
   const [background, setBackground] = useState('checker')
   const [skillBusy, setSkillBusy] = useState(false)
-  const [skillNotice, setSkillNotice] = useState('')
   const live = useRef(true)
   const tokenRef = useRef(null)
   const busyRef = useRef(false)
@@ -157,11 +157,10 @@ export default function PetImporter({ onImported }) {
 
   const exportSkill = async () => {
     setSkillBusy(true)
-    setSkillNotice('')
     try {
       const result = await petApi.exportCreationSkill()
-      if (!result.canceled) setSkillNotice(t('petImport.skillSaved', { path: result.path }))
-    } catch (reason) { setSkillNotice(reason.message) }
+      if (!result.canceled) notify.success(t('petImport.skillSaved', { path: result.path }))
+    } catch (reason) { notify.error(reason.message) }
     finally { setSkillBusy(false) }
   }
 
@@ -214,6 +213,6 @@ export default function PetImporter({ onImported }) {
       <div className="pet-import-actions"><GlowButton disabled={busy || !engineReady || !name.trim()} onClick={usePet}>{busy ? <LoaderCircle size={16} className="is-spinning" /> : <Check size={16} />}{t(busy ? 'petImport.installing' : 'petImport.use')}</GlowButton><GlowButton variant="ghost" disabled={busy} onClick={reset}><RotateCcw size={14} />{t('petImport.reset')}</GlowButton></div>
       <small className="pet-import-safe-note">{t('petImport.previewNote')}</small>
     </section>}
-    <div className="pet-import-skill"><strong>{t('petImport.skillTitle')}</strong><p>{t('petImport.skillDescription')}</p><GlowButton variant="ghost" disabled={skillBusy} onClick={exportSkill}><Download size={15} />{t('petImport.exportSkill')}</GlowButton>{skillNotice && <p role="status">{skillNotice}</p>}</div>
+    <div className="pet-import-skill"><strong>{t('petImport.skillTitle')}</strong><p>{t('petImport.skillDescription')}</p><GlowButton variant="ghost" disabled={skillBusy} onClick={exportSkill}><Download size={15} />{t('petImport.exportSkill')}</GlowButton></div>
   </div>
 }

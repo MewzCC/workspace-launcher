@@ -1,5 +1,6 @@
 // English language pack
 export default {
+  notifications: { label: 'Notifications', success: 'Success', error: 'Something went wrong', warning: 'Attention needed', info: 'Information' },
   petImport: {
     installing: 'Activating this pet…',
     waitForModel: 'Loading the model. You can use it once the preview is ready…',

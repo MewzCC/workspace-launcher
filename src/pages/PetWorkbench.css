@@ -16,7 +16,6 @@
 .pet-center-tabs { flex-shrink: 0; align-self: flex-start; margin-bottom: 20px; border-radius: 13px; backdrop-filter: blur(14px); }
 .pet-center-tabs button { min-height: 38px; padding: 8px 18px; }
 .pet-center-tabs__indicator { border-radius: 9px; transition-duration: 220ms; }
-.pet-center-notice { flex-shrink: 0; margin: 0 0 12px; }
 .pet-center-page > .pet-tab-panel { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 1px 2px 16px; scrollbar-gutter: stable; }
 .pet-center-page [hidden] { display: none !important; }
 .pet-center-page :is(button, summary):focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 3px; }

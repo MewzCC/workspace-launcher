@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Library, Search, Terminal } from 'lucide-react'
 import GlassCard from '../components/ui/GlassCard'
@@ -7,7 +8,7 @@ import { batScriptApi, scriptApi } from '../lib/ipc'
 import { useT } from '../hooks/useT'
 import './Automation.css'
 
-function ScriptBlock({ title, type, workspaceId, script, onSaveStatus }) {
+function ScriptBlock({ title, type, workspaceId, script }) {
   const t = useT()
   const [language, setLanguage] = useState('cmd')
   const [delayMs, setDelayMs] = useState(0)
@@ -29,9 +30,9 @@ function ScriptBlock({ title, type, workspaceId, script, onSaveStatus }) {
         delay_ms: Number(delayMs) || 0
       })
       if (result?.error) throw new Error(result.error)
-      onSaveStatus(t('automation.saved', { title }))
+      notify.success(t('automation.saved', { title }))
     } catch (err) {
-      onSaveStatus(t('automation.saveFailed', { title, message: err.message }))
+      notify.error(t('automation.saveFailed', { title, message: err.message }))
     }
   }
 
@@ -69,7 +70,7 @@ function ScriptBlock({ title, type, workspaceId, script, onSaveStatus }) {
   )
 }
 
-function BatchScriptBlock({ workspaceId, scripts, linkedScripts, onSaveStatus }) {
+function BatchScriptBlock({ workspaceId, scripts, linkedScripts }) {
   const t = useT()
   const [selected, setSelected] = useState([])
   const [query, setQuery] = useState('')
@@ -143,9 +144,9 @@ function BatchScriptBlock({ workspaceId, scripts, linkedScripts, onSaveStatus })
         delay_ms: script.delay_ms ?? 0,
         launch_order: script.launch_order ?? index
       })))
-      onSaveStatus(t('automation.batchSaved', { count: items.length }))
+      notify.success(t('automation.batchSaved', { count: items.length }))
     } catch (err) {
-      onSaveStatus(t('automation.batchSaveFailed', { message: err.message }))
+      notify.error(t('automation.batchSaveFailed', { message: err.message }))
     }
   }
 
@@ -212,7 +213,6 @@ function Automation() {
   const [scripts, setScripts] = useState([])
   const [batchScripts, setBatchScripts] = useState([])
   const [linkedBatchScripts, setLinkedBatchScripts] = useState([])
-  const [statusMsg, setStatusMsg] = useState('')
 
   useEffect(() => {
     if (selectedId == null) {
@@ -231,16 +231,10 @@ function Automation() {
       setBatchScripts(libraryList?.error ? [] : libraryList || [])
       setLinkedBatchScripts(linkedList?.error ? [] : linkedList || [])
     }).catch((err) => {
-      if (!cancelled) setStatusMsg(t('automation.loadFailed', { message: err.message }))
+      if (!cancelled) notify.error(t('automation.loadFailed', { message: err.message }))
     })
     return () => { cancelled = true }
   }, [selectedId])
-
-  useEffect(() => {
-    if (!statusMsg) return undefined
-    const timer = setTimeout(() => setStatusMsg(''), 3000)
-    return () => clearTimeout(timer)
-  }, [statusMsg])
 
   const selectedWorkspace = workspaces.find((workspace) => workspace.id === selectedId)
   const preScript = scripts.find((script) => script.type === 'pre')
@@ -270,10 +264,9 @@ function Automation() {
             <GlassCard hover={false} className="empty-state page-fill-state">{t('automation.selectWorkspace')}</GlassCard>
           ) : (
             <>
-              {statusMsg && <div className="save-status">{statusMsg}</div>}
-              <BatchScriptBlock workspaceId={selectedId} scripts={batchScripts} linkedScripts={linkedBatchScripts} onSaveStatus={setStatusMsg} />
-              <ScriptBlock title={t('automation.preTitle')} type="pre" workspaceId={selectedId} script={preScript} onSaveStatus={setStatusMsg} />
-              <ScriptBlock title={t('automation.postTitle')} type="post" workspaceId={selectedId} script={postScript} onSaveStatus={setStatusMsg} />
+              <BatchScriptBlock workspaceId={selectedId} scripts={batchScripts} linkedScripts={linkedBatchScripts} />
+              <ScriptBlock title={t('automation.preTitle')} type="pre" workspaceId={selectedId} script={preScript} />
+              <ScriptBlock title={t('automation.postTitle')} type="post" workspaceId={selectedId} script={postScript} />
             </>
           )}
         </div>

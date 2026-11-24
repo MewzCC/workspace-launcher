@@ -163,16 +163,6 @@
   }
 }
 
-/* 操作提示消息 */
-.scan-message {
-  margin: 16px 0;
-  padding: 12px 16px;
-  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--brand-primary) 30%, transparent);
-  border-radius: var(--brand-radius-md);
-  color: var(--brand-foreground);
-  font-size: 14px;
-}
 
 /* 扫描结果头部：全选 + 摘要 + 添加按钮 */
 .scan-result-header {

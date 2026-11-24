@@ -1,5 +1,6 @@
 // 日本語言語パック
 export default {
+  notifications: { label: '通知', success: '操作が完了しました', error: '操作に失敗しました', warning: 'ご注意ください', info: 'お知らせ' },
   petImport: {
     installing: 'ペットを有効にしています…',
     waitForModel: 'モデルを読み込み中です。プレビューが準備できると使用できます…',

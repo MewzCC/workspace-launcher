@@ -175,14 +175,6 @@
   border-color: color-mix(in srgb, var(--brand-state-warning) 28%, transparent);
 }
 
-.system-setting-message {
-  padding: 9px 12px;
-  margin-top: 12px;
-  color: var(--brand-primary);
-  background: color-mix(in srgb, var(--brand-primary) 8%, transparent);
-  border-radius: var(--brand-radius-md);
-  font-size: 12px;
-}
 
 .update-card {
   background:

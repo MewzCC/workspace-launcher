@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 // 空间管理页面：工作空间 CRUD + 一键启动动画
 // 视觉对齐设计稿：页头(标题+副标题+CTA) + 卡片网格 + 模态表单
 import React, { useMemo, useRef, useState } from 'react'
@@ -128,7 +129,7 @@ function Workspaces() {
   const handleSave = async () => {
     if (savingRef.current) return
     if (!form.name.trim()) {
-      window.alert(t('workspaces.nameRequired'))
+      notify.warning(t('workspaces.nameRequired'))
       return
     }
     if (!(await shortcutValidation.validateNow(form.shortcut))) return
@@ -164,7 +165,7 @@ function Workspaces() {
       if (form.shortcut) {
         shortcutValidation.setError(err?.message || t('workspaces.shortcutCheckFailed'))
       } else {
-        window.alert(t('common.savingFailed') + (err?.message || err))
+        notify.error(t('common.savingFailed') + (err?.message || err))
       }
     } finally {
       savingRef.current = false
@@ -206,7 +207,7 @@ function Workspaces() {
       setWorkspaces(list)
     } catch (err) {
       console.error('删除工作空间失败:', err)
-      window.alert(t('workspaces.deleteFailed') + (err?.message || err))
+      notify.error(t('workspaces.deleteFailed') + (err?.message || err))
     }
   }
 
@@ -226,7 +227,7 @@ function Workspaces() {
       await workspaceApi.close(workspace.id)
     } catch (err) {
       console.error('关闭工作空间失败:', err)
-      window.alert(t('workspaces.closeFailed') + (err?.message || err))
+      notify.error(t('workspaces.closeFailed') + (err?.message || err))
     } finally {
       setClosingId(null)
     }

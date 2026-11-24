@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 // 启动台（原 Dashboard）：问候语 + 实时时钟 + 快速启动卡片网格
 import React, { useEffect, useMemo, useState } from 'react'
 import { Play, ArrowRight, Check, Pencil, Search, X, RotateCcw, CircleStop, LoaderCircle, HelpCircle } from 'lucide-react'
@@ -129,7 +130,7 @@ export function Dashboard() {
       if (quickShortcut) {
         shortcutValidation.setError(err?.message || t('workspaces.shortcutCheckFailed'))
       } else {
-        window.alert(t('common.savingFailed') + (err?.message || err))
+        notify.error(t('common.savingFailed') + (err?.message || err))
       }
     } finally {
       setSavingQuickEdit(false)

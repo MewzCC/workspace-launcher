@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, BookOpen, Brain, ChevronLeft, ChevronRight, Columns3, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { petApi } from '../lib/ipc'
@@ -22,7 +23,7 @@ const LANGUAGES = [
 const PAGE_SIZE = 25
 const COLUMN_STORAGE_KEY = 'launchpad:pet-study:columns:v1'
 
-export default function PetStudyPanel({ instanceId, onNotice }) {
+export default function PetStudyPanel({ instanceId }) {
   const t = useT()
   const tableRef = useRef(null)
   const scrollRef = useRef(null)
@@ -58,7 +59,7 @@ export default function PetStudyPanel({ instanceId, onNotice }) {
     setShortcutDraft(next.settings?.quickAddShortcut || '')
     setModeShortcutDraft(next.settings?.modeSwitchShortcut || '')
     setLibraryVersion((value) => value + 1)
-  }).catch((error) => onNotice(error.message))
+  }).catch((error) => notify.error(error.message))
 
   useEffect(() => {
     load()
@@ -95,7 +96,7 @@ export default function PetStudyPanel({ instanceId, onNotice }) {
       }
       setLibrary({ items: Array.isArray(result?.items) ? result.items : [], total })
     }).catch((error) => {
-      if (active && requestId === searchRequestRef.current) onNotice(error.message)
+      if (active && requestId === searchRequestRef.current) notify.error(error.message)
     }).finally(() => {
       if (active && requestId === searchRequestRef.current) setLibraryLoading(false)
     })
@@ -114,7 +115,7 @@ export default function PetStudyPanel({ instanceId, onNotice }) {
   if (!data) return <div className="pet-study-loading">{t('petStudy.loading')}</div>
 
   const update = async (patch) => {
-    try { await petApi.studyUpdateSettings(patch, instanceId); await load() } catch (error) { onNotice(error.message) }
+    try { await petApi.studyUpdateSettings(patch, instanceId); await load() } catch (error) { notify.error(error.message) }
   }
 
   const add = async (event) => {
@@ -125,8 +126,8 @@ export default function PetStudyPanel({ instanceId, onNotice }) {
       await petApi.studyAddWithAI({ language: data.settings.language, term }, instanceId)
       setTerm('')
       await load()
-      onNotice(t('petStudy.addedNotice'))
-    } catch (error) { onNotice(error.message) } finally { setAdding(false) }
+      notify.success(t('petStudy.addedNotice'))
+    } catch (error) { notify.error(error.message) } finally { setAdding(false) }
   }
 
   const generate = async () => {
@@ -134,8 +135,8 @@ export default function PetStudyPanel({ instanceId, onNotice }) {
     try {
       const result = await petApi.studyGenerate({ language: data.settings.language, topic, count: 12 }, instanceId)
       await load()
-      onNotice(t('petStudy.generatedNotice', { count: result.count, language: data.settings.language }))
-    } catch (error) { onNotice(error.message) } finally { setGenerating(false) }
+      notify.success(t('petStudy.generatedNotice', { count: result.count, language: data.settings.language }))
+    } catch (error) { notify.error(error.message) } finally { setGenerating(false) }
   }
 
   const saveShortcut = async (kind, accelerator, setDraft, setValidation) => {

@@ -1,5 +1,6 @@
 // 应用根组件：初始化加载工作空间与软件数据，订阅全局启动进度，渲染主布局
 import { useEffect, useRef, useState } from 'react'
+import ToastViewport from './components/ToastViewport'
 import { Download, Sparkles, TimerOff, X } from 'lucide-react'
 import { Layout } from './components/Layout'
 import { ConfirmDialogProvider } from './components/ConfirmDialog'
@@ -151,6 +152,7 @@ function App() {
 
   return (
     <ConfirmDialogProvider>
+      <ToastViewport />
       <Layout />
       {lastUpdate && (
         <Modal

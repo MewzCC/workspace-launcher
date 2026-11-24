@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 // 设置页面：应用信息 / 数据信息 / 危险操作区 / 版权信息
 import React, { useEffect, useState } from 'react'
 import {
@@ -76,21 +77,17 @@ export function Settings() {
   const [modelStorageInfo, setModelStorageInfo] = useState(null)
   const [movingStorage, setMovingStorage] = useState('')
   const [savingSetting, setSavingSetting] = useState('')
-  const [systemMessage, setSystemMessage] = useState('')
-  const [storageMessage, setStorageMessage] = useState('')
   const [updateStatus, setUpdateStatus] = useState({ state: 'idle', progress: 0 })
   const [historyOpen, setHistoryOpen] = useState(false)
   const [transferring, setTransferring] = useState('')
-  const [dataMessage, setDataMessage] = useState('')
   const [copyingReport, setCopyingReport] = useState(false)
-  const [diagnosticMessage, setDiagnosticMessage] = useState('')
   const [activeTab, setActiveTab] = useState('general')
 
   useEffect(() => {
     systemApi.getPreferences().then((result) => {
-      if (result?.error) setSystemMessage(result.error)
+      if (result?.error) notify.error(result.error)
       else setSystemSettings(result)
-    }).catch((error) => setSystemMessage(error.message))
+    }).catch((error) => notify.error(error.message))
   }, [])
 
   useEffect(() => {
@@ -117,15 +114,15 @@ export function Settings() {
         setStorageInfo(info)
         setModelStorageInfo(modelInfo)
       })
-      .catch((error) => setStorageMessage(error.message || t('settings.storageLoadFailed')))
+      .catch((error) => notify.error(error.message || t('settings.storageLoadFailed')))
   }, [])
 
   const openStorageDirectory = async () => {
     try {
       await storageApi.open()
-      setStorageMessage(t('settings.storageOpened'))
+      notify.success(t('settings.storageOpened'))
     } catch (error) {
-      setStorageMessage(error.message || t('settings.storageOpenFailed'))
+      notify.error(error.message || t('settings.storageOpenFailed'))
     }
   }
 
@@ -139,7 +136,6 @@ export function Settings() {
   }
 
   const handleExportData = async () => {
-    setDataMessage('')
     try {
       const filePath = await dialogApi.saveFile({
         title: t('settings.exportData'),
@@ -148,16 +144,15 @@ export function Settings() {
       if (!filePath) return
       setTransferring('export')
       await dataApi.export(filePath)
-      setDataMessage(t('settings.exportSuccess', { path: filePath }))
+      notify.success(t('settings.exportSuccess', { path: filePath }))
     } catch (error) {
-      setDataMessage(t('settings.exportFailed') + (error?.message || error))
+      notify.error(t('settings.exportFailed') + (error?.message || error))
     } finally {
       setTransferring('')
     }
   }
 
   const handleImportData = async () => {
-    setDataMessage('')
     try {
       const filePath = await dialogApi.openFile([{ name: 'JSON', extensions: ['json'] }])
       if (!filePath) return
@@ -173,14 +168,14 @@ export function Settings() {
       const result = await dataApi.import(filePath)
       await refreshData()
       const stats = result?.stats || {}
-      setDataMessage(t('settings.importSuccess', {
+      notify.success(t('settings.importSuccess', {
         workspaces: stats.workspaces || 0,
         software: stats.software || 0,
         scripts: stats.batScripts || 0,
         skipped: (stats.softwareSkipped || 0) + (stats.batScriptsSkipped || 0)
       }))
     } catch (error) {
-      setDataMessage(t('settings.importFailed') + (error?.message || error))
+      notify.error(t('settings.importFailed') + (error?.message || error))
     } finally {
       setTransferring('')
     }
@@ -189,20 +184,19 @@ export function Settings() {
   const handleOpenLogs = async () => {
     try {
       await diagnosticsApi.openLogs()
-      setDiagnosticMessage(t('settings.logsOpened'))
+      notify.success(t('settings.logsOpened'))
     } catch (error) {
-      setDiagnosticMessage(error.message || t('settings.logsOpenFailed'))
+      notify.error(error.message || t('settings.logsOpenFailed'))
     }
   }
 
   const handleCopyReport = async () => {
     setCopyingReport(true)
-    setDiagnosticMessage('')
     try {
       await diagnosticsApi.copyReport()
-      setDiagnosticMessage(t('settings.reportCopied'))
+      notify.success(t('settings.reportCopied'))
     } catch (error) {
-      setDiagnosticMessage(error.message || t('settings.reportCopyFailed'))
+      notify.error(error.message || t('settings.reportCopyFailed'))
     } finally {
       setCopyingReport(false)
     }
@@ -211,9 +205,9 @@ export function Settings() {
   const openModelStorageDirectory = async () => {
     try {
       await petApi.openModelsStorage()
-      setStorageMessage(t('settings.modelStorageOpened'))
+      notify.success(t('settings.modelStorageOpened'))
     } catch (error) {
-      setStorageMessage(error.message || t('settings.modelStorageOpenFailed'))
+      notify.error(error.message || t('settings.modelStorageOpenFailed'))
     }
   }
 
@@ -229,13 +223,12 @@ export function Settings() {
     })
     if (!confirmed) return
     setMovingStorage('data')
-    setStorageMessage('')
     try {
       const result = await storageApi.relocate(directory)
       setStorageInfo(result)
-      setStorageMessage(result.changed ? t('settings.storageRestarting') : '')
+      if (result.changed) notify.info(t('settings.storageRestarting'))
     } catch (error) {
-      setStorageMessage(`${t('settings.storageChangeFailed')}：${error.message || error}`)
+      notify.error(`${t('settings.storageChangeFailed')}：${error.message || error}`)
       setMovingStorage('')
     }
   }
@@ -298,14 +291,13 @@ export function Settings() {
       petEnabled: systemApi.setPetEnabled
     }
     setSavingSetting(key)
-    setSystemMessage('')
     try {
       const result = await setters[key](value)
       if (result?.error) throw new Error(result.error)
       setSystemSettings(result)
-      setSystemMessage(t('settings.saved'))
+      notify.success(t('settings.saved'))
     } catch (error) {
-      setSystemMessage(error.message || t('settings.saveFailed'))
+      notify.error(error.message || t('settings.saveFailed'))
     } finally {
       setSavingSetting('')
     }
@@ -490,7 +482,6 @@ export function Settings() {
             />
           </div>
         </div>
-        {systemMessage && <div className="system-setting-message" role="status">{systemMessage}</div>}
       </GlassCard>
       </>
       )}
@@ -647,7 +638,6 @@ export function Settings() {
             {t('settings.storageFallback', { path: storageInfo.directory })}
           </div>
         )}
-        {storageMessage && <div className="system-setting-message" role="status">{storageMessage}</div>}
         <div className="info-row">
           <span className="info-label">{t('settings.wsCount')}</span>
           <span className="info-value">{workspaces.length}</span>
@@ -666,7 +656,6 @@ export function Settings() {
             {t('settings.importData')}
           </GlowButton>
         </div>
-        {dataMessage && <div className="system-setting-message" role="status">{dataMessage}</div>}
       </GlassCard>
 
       {/* 危险操作区 */}
@@ -715,7 +704,6 @@ export function Settings() {
             {t('settings.reportIssue')}
           </GlowButton>
         </div>
-        {diagnosticMessage && <div className="system-setting-message" role="status">{diagnosticMessage}</div>}
       </GlassCard>
 
       {/* 开源仓库 */}

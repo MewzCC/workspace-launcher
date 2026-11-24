@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   PanelsTopLeft, ChevronDown, Archive, Bot, Box, Brain, BookOpen, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleHelp, Eraser,
@@ -90,7 +91,6 @@ function PetCenter() {
   const [loadingModels, setLoadingModels] = useState(false)
   const [modelError, setModelError] = useState('')
   const [apiKeyDraft, setApiKeyDraft] = useState('')
-  const [notice, setNotice] = useState('')
   const [tutorialOpen, setTutorialOpen] = useState(false)
   const [provider, setProvider] = useState('openai')
   const [apiFormat, setApiFormat] = useState('responses')
@@ -174,7 +174,7 @@ function PetCenter() {
     return true
   }
 
-  useEffect(() => { load().catch((error) => setNotice(error.message)) }, [language])
+  useEffect(() => { load().catch((error) => notify.error(error.message)) }, [language])
   useEffect(() => {
     if (activeTab !== 'memory') return
     const petModelId = config?.model?.id
@@ -182,7 +182,7 @@ function PetCenter() {
       if (selectedPetRef.current !== petModelId) return
       setMemories(nextMemories)
       setMemoryMode(nextAi.memoryMode || 'manual')
-    }).catch((error) => setNotice(error.message))
+    }).catch((error) => notify.error(error.message))
   }, [activeTab, config?.model?.id])
   useEffect(() => {
     if (!interactionPair[0] || !interactionPair[1] || interactionPair[0] === interactionPair[1]) {
@@ -269,15 +269,14 @@ function PetCenter() {
   const refreshModels = async () => {
     if (refreshingModels) return
     setRefreshingModels(true)
-    setNotice('')
     try {
       const nextModels = await petApi.refreshModels()
       const nextConfig = await petApi.getConfig()
       setModels(nextModels)
       setConfig(nextConfig)
-      setNotice(t('petCenter.modelsRefreshSuccess', { count: nextModels.length }))
+      notify.success(t('petCenter.modelsRefreshSuccess', { count: nextModels.length }))
     } catch (error) {
-      setNotice(error.message)
+      notify.error(error.message)
     } finally {
       setRefreshingModels(false)
     }
@@ -307,7 +306,7 @@ function PetCenter() {
         try { await petApi.selectModel(previousId) } catch { /* Preserve the original switching error. */ }
       }
       selectedPetRef.current = previousId
-      setNotice(error.message)
+      notify.error(error.message)
       return false
     } finally {
       switchingPetRef.current = false
@@ -325,14 +324,14 @@ function PetCenter() {
       icon: 'danger'
     })
     if (!confirmed) return
-    try { await petApi.removeModel(id); await load() } catch (error) { setNotice(error.message) }
+    try { await petApi.removeModel(id); await load() } catch (error) { notify.error(error.message) }
   }
 
   const updatePetSetting = async (patch) => {
     try {
       const next = await petApi.updateSettings(patch, config?.model?.id)
       setConfig(next)
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const toggleEnabled = async (enabled) => {
@@ -340,30 +339,29 @@ function PetCenter() {
       const nextModels = await petApi.setInstanceEnabled(config?.model?.id, enabled)
       setModels(nextModels)
       setConfig((value) => ({ ...value, settings: { ...value.settings, enabled } }))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const toggleModelInstance = async (id, enabled) => {
     try {
       const nextModels = await petApi.setInstanceEnabled(id, enabled)
       setModels(nextModels)
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const saveInteractionSettings = async (patch) => {
     try {
       const next = await petApi.updateInteractionSettings(patch)
       setInteractionStatus((value) => ({ ...value, settings: next }))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const startInteraction = async () => {
     if (!interactionPair[0] || !interactionPair[1] || interactionPair[0] === interactionPair[1]) return
-    setNotice('')
     try {
       await petApi.startInteraction({ petAId: interactionPair[0], petBId: interactionPair[1], topic: interactionTopic, maxTurns: interactionStatus?.settings?.maxTurns || 4 })
       setInteractions(await petApi.listInteractions(12))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const clearInteractionMemories = async () => {
@@ -371,14 +369,13 @@ function PetCenter() {
     try {
       await petApi.clearInteractionMemories(interactionPair[0], interactionPair[1])
       setSocialMemories((value) => ({ ...value, relationship: [] }))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const appendImages = async (files) => {
     const list = Array.from(files || []).slice(0, MAX_CHAT_IMAGES - attachments.length)
     if (!list.length || imageBusy) return
     setImageBusy(true)
-    setNotice('')
     try {
       const next = []
       for (const file of list) {
@@ -387,7 +384,7 @@ function PetCenter() {
       }
       if (next.length) setAttachments((items) => [...items, ...next].slice(0, MAX_CHAT_IMAGES))
     } catch (error) {
-      setNotice(error.message || String(error))
+      notify.error(error.message || String(error))
     } finally {
       setImageBusy(false)
     }
@@ -404,12 +401,11 @@ function PetCenter() {
   const captureScreen = async () => {
     if (!visionEnabled || imageBusy || attachments.length >= MAX_CHAT_IMAGES) return
     setImageBusy(true)
-    setNotice('')
     try {
       const result = await aiApi.captureScreen()
       if (result?.dataUrl) setAttachments((items) => [...items, result.dataUrl].slice(0, MAX_CHAT_IMAGES))
     } catch (error) {
-      setNotice(error.message)
+      notify.error(error.message)
     } finally {
       setImageBusy(false)
     }
@@ -422,7 +418,7 @@ function PetCenter() {
       setVisionEnabled(Boolean(next.visionEnabled))
       if (!enabled) setAttachments([])
     } catch (error) {
-      setNotice(error.message)
+      notify.error(error.message)
     }
   }
 
@@ -494,7 +490,7 @@ function PetCenter() {
       const result = await aiApi.createConversation(undefined, config?.model?.id)
       setConversation(result.conversation)
       setMessages([])
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const switchConversation = async (id) => {
@@ -502,7 +498,7 @@ function PetCenter() {
       const result = await aiApi.switchConversation(Number(id), config?.model?.id)
       setConversation(result.conversation)
       setMessages(result.messages || [])
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const clearConversation = async () => {
@@ -511,7 +507,7 @@ function PetCenter() {
       const result = await aiApi.clearConversation(conversation.id, config?.model?.id)
       setConversation(result.conversation)
       setMessages([])
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const beginRenameConversation = () => {
@@ -524,7 +520,7 @@ function PetCenter() {
     event?.preventDefault()
     const title = conversationTitleDraft.trim()
     if (!conversation || !title) {
-      setNotice(t('petCenter.conversationTitleRequired'))
+      notify.warning(t('petCenter.conversationTitleRequired'))
       return
     }
     try {
@@ -532,7 +528,7 @@ function PetCenter() {
       setConversation(result.conversation)
       setConversations(await aiApi.listConversations(config?.model?.id))
       setRenamingConversation(false)
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const deleteConversation = async () => {
@@ -551,7 +547,7 @@ function PetCenter() {
       setMessages(result.messages || [])
       setConversations(await aiApi.listConversations(config?.model?.id))
       setRenamingConversation(false)
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const changeChatMode = async (mode) => {
@@ -564,7 +560,7 @@ function PetCenter() {
       setChatMode(next.mode || mode)
     } catch (error) {
       setChatMode(previous)
-      setNotice(error.message)
+      notify.error(error.message)
     }
   }
 
@@ -573,7 +569,7 @@ function PetCenter() {
       await aiApi.setMemoryMode(mode, config?.model?.id)
       setMemoryMode(mode)
       setAiConfig((value) => ({ ...value, memoryMode: mode }))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const addMemory = async (event) => {
@@ -583,7 +579,7 @@ function PetCenter() {
       await aiApi.createMemory({ type: memoryType, content: memoryDraft, confidence: 1 }, config?.model?.id)
       setMemoryDraft('')
       setMemories(await aiApi.listMemories(undefined, config?.model?.id))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const saveMemory = async (id, data) => {
@@ -591,21 +587,21 @@ function PetCenter() {
       await aiApi.updateMemory(id, data, config?.model?.id)
       setMemories(await aiApi.listMemories(undefined, config?.model?.id))
       return true
-    } catch (error) { setNotice(error.message); return false }
+    } catch (error) { notify.error(error.message); return false }
   }
 
   const forgetMemory = async (id) => {
     try {
       await aiApi.forgetMemory(id, config?.model?.id)
       setMemories(await aiApi.listMemories(undefined, config?.model?.id))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const confirmMemory = async (id) => {
     try {
       await aiApi.updateMemory(id, { confirmed: true }, config?.model?.id)
       setMemories(await aiApi.listMemories(undefined, config?.model?.id))
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const clearMemories = async () => {
@@ -613,7 +609,7 @@ function PetCenter() {
     try {
       await aiApi.clearMemories(config?.model?.id)
       setMemories([])
-    } catch (error) { setNotice(error.message) }
+    } catch (error) { notify.error(error.message) }
   }
 
   const saveAi = async (event) => {
@@ -626,8 +622,8 @@ function PetCenter() {
       }, config?.model?.id)
       setAiConfig(next)
       setApiKeyDraft('')
-      setNotice(t('petCenter.aiSaved'))
-    } catch (error) { setNotice(error.message) }
+      notify.success(t('petCenter.aiSaved'))
+    } catch (error) { notify.error(error.message) }
   }
 
   const selectProvider = (nextProvider) => {
@@ -674,9 +670,9 @@ function PetCenter() {
       const next = await aiApi.saveConfig({ shellEnabled: enabled }, config?.model?.id)
       setAiConfig(next)
       setShellEnabled(Boolean(next.shellEnabled))
-      setNotice(enabled ? t('petCenter.shellPermissionOn') : t('petCenter.shellPermissionOff'))
+      notify[enabled ? 'warning' : 'success'](enabled ? t('petCenter.shellPermissionOn') : t('petCenter.shellPermissionOff'))
     } catch (error) {
-      setNotice(error.message)
+      notify.error(error.message)
     }
   }
 
@@ -838,12 +834,11 @@ function PetCenter() {
       </div>
 
       <ViewTransitionStatus phase={tabPhase} />
-      {notice && <div className="pet-center-notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
 
       {activeTab === 'companion' && (
         <section id="pet-panel-companion" role="tabpanel" aria-busy={tabBusy} inert={tabBusy ? '' : undefined} aria-labelledby="pet-tab-companion" className={`pet-companion-grid ${panelMotionClass}`}>
           <div className={`pet-stage-card ${config.model.render?.engine === 'live2d' ? 'pet-stage-card--live2d' : ''}`}>
-            <PetStageBackground petId={config.model.id} onError={setNotice} />
+            <PetStageBackground petId={config.model.id} onError={notify.error} />
             <div className="pet-stage-light" />
             <div className={`pet-stage-status ${config.settings.enabled ? 'is-enabled' : ''}`}><span /> {config.model.displayName || 'LaunchBot'}</div>
             <div className="pet-stage-quick-controls">
@@ -1015,7 +1010,7 @@ function PetCenter() {
 
       {activeTab === 'study' && (
         <section id="pet-panel-study" role="tabpanel" aria-busy={tabBusy} inert={tabBusy ? '' : undefined} aria-labelledby="pet-tab-study" className={panelMotionClass}>
-          <PetStudyPanel instanceId={config?.model?.id} onNotice={setNotice} />
+          <PetStudyPanel instanceId={config?.model?.id} />
         </section>
       )}
 
@@ -1080,7 +1075,7 @@ function PetCenter() {
             <button type="button" aria-pressed={modelSection === 'interaction'} onClick={() => setModelSection('interaction')}><MessageCircle size={16} />{t('petCenter.multiPetTitle')}</button>
           </div>
           <div className="pet-library-layout" hidden={modelSection !== 'library'}>
-          <PetImporter onImported={async () => { await load(); setNotice(t('petCenter.importSuccess')) }} />
+          <PetImporter onImported={async () => { await load(); notify.success(t('petCenter.importSuccess')) }} />
           <div className="pet-model-library">
             <div className="pet-section-title pet-model-library-title">
               <div><span>LOCAL LIBRARY</span><h2>{t('petCenter.modelLibrary')}</h2></div>

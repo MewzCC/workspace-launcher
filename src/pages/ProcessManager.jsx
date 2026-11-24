@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
@@ -142,7 +143,7 @@ function ProcessManagerPage() {
       if (result?.error) throw new Error(result.error)
       await loadProcesses({ quiet: true, force: true })
     } catch (err) {
-      window.alert(`${t('processes.killFailed')}${err?.message || err}`)
+      notify.error(`${t('processes.killFailed')}${err?.message || err}`)
     } finally {
       setTerminatingPid(null)
     }

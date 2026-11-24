@@ -23,7 +23,6 @@ function createInitialScanSession() {
     results: [],
     selected: {},
     adding: false,
-    message: '',
     searchQuery: '',
     indexedResults: [],
     indexSearching: false,

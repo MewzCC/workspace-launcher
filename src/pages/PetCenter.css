@@ -36,8 +36,6 @@
 .pet-tab-panel { transform-origin: 50% 0; will-change: transform, opacity; }
 .pet-tab-panel--forward { animation: pet-panel-forward 340ms cubic-bezier(.22, 1, .36, 1) both; }
 .pet-tab-panel--backward { animation: pet-panel-backward 340ms cubic-bezier(.22, 1, .36, 1) both; }
-.pet-center-notice { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 18px; padding: 10px 13px; color: var(--brand-primary); background: color-mix(in srgb, var(--brand-primary) 9%, transparent); border: 1px solid color-mix(in srgb, var(--brand-primary) 25%, transparent); border-radius: 10px; font-size: 12px; }
-.pet-center-notice button { font-size: 18px; }
 
 .pet-companion-grid { display: grid; grid-template-columns: minmax(360px, .86fr) minmax(440px, 1.14fr); gap: 18px; height: clamp(500px, calc(100vh - 280px), 620px); }
 .pet-stage-card, .pet-chat-card, .pet-import-card, .pet-model-library, .pet-settings-card { position: relative; overflow: hidden; border: 1px solid var(--pet-line); border-radius: 22px; background: color-mix(in srgb, var(--brand-card-solid) 88%, transparent); box-shadow: 0 18px 60px rgba(12, 16, 35, .08); }

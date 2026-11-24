@@ -334,23 +334,7 @@
   box-shadow: 0 2px 9px rgba(0, 0, 0, 0.12);
 }
 
-/* 批量添加结果提示条：点击可关闭 */
-.bulk-notice {
-  padding: 10px 16px;
-  margin-bottom: 16px;
-  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--brand-primary) 35%, transparent);
-  border-radius: var(--brand-radius-md);
-  color: var(--brand-foreground);
-  font-size: 13px;
-  cursor: pointer;
-  transition: var(--brand-transition);
-  user-select: none;
-}
 
-.bulk-notice:hover {
-  background: color-mix(in srgb, var(--brand-primary) 20%, transparent);
-}
 
 /* 软件卡片网格：自适应列宽 */
 .software-grid {

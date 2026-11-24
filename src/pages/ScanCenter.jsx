@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 // 软件扫描中心页面：自动发现已安装应用，批量添加到软件库
 // 支持三种扫描模式：
 // 1. 标准扫描：开始菜单 .lnk + Program Files（快速，覆盖已安装应用）
@@ -62,7 +63,6 @@ function ScanCenter() {
     results,
     selected,
     adding,
-    message,
     searchQuery,
     indexedResults,
     indexSearching,
@@ -83,7 +83,6 @@ function ScanCenter() {
   const setResults = (value) => setSessionValue('results', value)
   const setSelected = (value) => setSessionValue('selected', value)
   const setAdding = (value) => setSessionValue('adding', value)
-  const setMessage = (value) => setSessionValue('message', value)
   const setSearchQuery = (value) => setSessionValue('searchQuery', value)
   const setIndexedResults = (value) => setSessionValue('indexedResults', value)
   const setIndexSearching = (value) => setSessionValue('indexSearching', value)
@@ -196,17 +195,16 @@ function ScanCenter() {
   // 执行扫描：根据模式调用不同接口
   const handleScan = async () => {
     if (mode === MODE_DRIVE && !selectedDrive) {
-      setMessage(t('scan.selectDrive'))
+      notify.warning(t('scan.selectDrive'))
       return
     }
     if (mode === MODE_DIRECTORY && !dirPath) {
-      setMessage(t('scan.selectDir'))
+      notify.warning(t('scan.selectDir'))
       return
     }
 
     setScanning(true)
     setCancelRequested(false)
-    setMessage('')
     try {
       let list
       if (mode === MODE_STANDARD) {
@@ -217,16 +215,16 @@ function ScanCenter() {
         list = await softwareApi.scanDirectory(dirPath, { maxDepth })
       }
       if (list?.cancelled) {
-        setMessage(t('scan.cancelled'))
+        notify.info(t('scan.cancelled'))
       } else if (list?.error) {
-        setMessage(t('scan.scanFailed') + list.error)
+        notify.error(t('scan.scanFailed') + list.error)
       } else {
         setResults(Array.isArray(list) ? list : [])
         setSelected({})
         setHasScanned(true)
       }
     } catch (e) {
-      setMessage(t('scan.scanFailed') + (e.message || t('common.unknownError')))
+      notify.error(t('scan.scanFailed') + (e.message || t('common.unknownError')))
     } finally {
       setScanning(false)
       setCancelRequested(false)
@@ -236,13 +234,13 @@ function ScanCenter() {
   const handleCancelScan = async () => {
     if (!scanning || cancelRequested) return
     setCancelRequested(true)
-    setMessage(t('scan.cancelling'))
+    notify.info(t('scan.cancelling'))
     try {
       const response = await softwareApi.cancelScan()
       if (response?.error) throw new Error(response.error)
     } catch (error) {
       setCancelRequested(false)
-      setMessage(t('scan.cancelFailed') + (error.message || t('common.unknownError')))
+      notify.error(t('scan.cancelFailed') + (error.message || t('common.unknownError')))
     }
   }
 
@@ -253,7 +251,6 @@ function ScanCenter() {
       results: [],
       selected: {},
       adding: false,
-      message: '',
       searchQuery: '',
       indexedResults: [],
       indexSearching: false,
@@ -299,12 +296,12 @@ function ScanCenter() {
     setAdding(true)
     try {
       if (items.length > 20) {
-        setMessage(t('scan.tooMany'))
+        notify.warning(t('scan.tooMany'))
         return
       }
       const res = await softwareApi.bulkCreateValidated(items)
       if (res && res.error) {
-        setMessage(t('scan.addFailed') + res.error)
+        notify.error(t('scan.addFailed') + res.error)
         return
       }
       // 刷新软件库
@@ -315,11 +312,11 @@ function ScanCenter() {
       const failText = failed.length
         ? t('scan.addedFailedList', { count: failed.length, names: failed.slice(0, 3).map((item) => item.name).join('、') })
         : ''
-      setMessage(t('scan.addedResult', { count: createdCount, failed: failText }))
+      notify[failed.length ? (createdCount ? 'warning' : 'error') : 'success'](t('scan.addedResult', { count: createdCount, failed: failText }))
       // 清空选中
       setSelected({})
     } catch (e) {
-      setMessage(t('scan.addFailed') + (e.message || t('common.unknownError')))
+      notify.error(t('scan.addFailed') + (e.message || t('common.unknownError')))
     } finally {
       setAdding(false)
     }
@@ -514,9 +511,6 @@ function ScanCenter() {
         </div>
       )}
 
-      {/* 操作提示消息 */}
-      {message && <div className="scan-message">{message}</div>}
-
       {/* 扫描结果：全选 + 添加按钮 + 列表 */}
       {showResultPanel && (
         <>
@@ -568,7 +562,7 @@ function ScanCenter() {
       )}
 
       {/* 空状态：未扫描或扫描后无结果 */}
-      {!scanning && !showResultPanel && !message && (
+      {!scanning && !showResultPanel && (
         <GlassCard hover={false} className="empty-state page-fill-state">
           <div className="empty-icon">🔍</div>
           <p>

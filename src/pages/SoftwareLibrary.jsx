@@ -1,3 +1,4 @@
+import { notify } from '../store/useToastStore'
 // 软件库页面：展示已添加的软件，支持添加/编辑/删除/测试启动
 // 视觉对齐设计稿，复用共享 Modal 组件，去除重复样式
 import React, { useState, useEffect, useMemo } from 'react'
@@ -478,8 +479,6 @@ function SoftwareLibrary() {
   const [testStatus, setTestStatus] = useState({})
   // 批量添加状态
   const [bulkAdding, setBulkAdding] = useState(false)
-  // 顶部提示消息（批量添加结果）
-  const [notice, setNotice] = useState('')
   const [viewMode, setViewMode] = useState(() => {
     try {
       return localStorage.getItem('lp-software-view') === 'list' ? 'list' : 'grid'
@@ -533,7 +532,6 @@ function SoftwareLibrary() {
   // 批量添加：打开多选文件对话框，选择多个 .exe 后一次性导入
   const handleBulkAdd = async () => {
     setBulkAdding(true)
-    setNotice('')
     try {
       const filePaths = await dialogApi.openFiles()
       if (!filePaths || filePaths.length === 0) {
@@ -558,16 +556,16 @@ function SoftwareLibrary() {
           }
         })
       if (items.length === 0) {
-        setNotice(t('software.bulkAllExisting'))
+        notify.info(t('software.bulkAllExisting'))
         return
       }
       if (items.length > 20) {
-        setNotice(t('software.bulkTooMany'))
+        notify.warning(t('software.bulkTooMany'))
         return
       }
       const res = await softwareApi.bulkCreateValidated(items)
       if (res && res.error) {
-        setNotice(t('software.bulkFailed') + res.error)
+        notify.error(t('software.bulkFailed') + res.error)
         return
       }
       await refresh()
@@ -578,9 +576,9 @@ function SoftwareLibrary() {
       const failText = failed.length > 0
         ? t('software.bulkFailedList', { count: failed.length, names: failed.slice(0, 2).map((item) => item.name).join('、') })
         : ''
-      setNotice(t('software.bulkResult', { count: createdCount }) + skipText + failText)
+      notify[failed.length ? (createdCount ? 'warning' : 'error') : 'success'](t('software.bulkResult', { count: createdCount }) + skipText + failText)
     } catch (e) {
-      setNotice(t('software.bulkFailed') + (e.message || t('common.unknownError')))
+      notify.error(t('software.bulkFailed') + (e.message || t('common.unknownError')))
     } finally {
       setBulkAdding(false)
     }
@@ -602,12 +600,12 @@ function SoftwareLibrary() {
       icon: 'danger'
     })
     if (!confirmed) return
-    const res = await softwareApi.remove(item.id)
-    if (res && res.error) {
-      window.alert(t('software.deleteFailed') + res.error)
-      return
+    try {
+      await softwareApi.remove(item.id)
+      await refresh()
+    } catch (error) {
+      notify.error(t('software.deleteFailed') + error.message)
     }
-    await refresh()
   }
 
   // 测试启动：记录状态，按钮文字随之变化
@@ -672,16 +670,17 @@ function SoftwareLibrary() {
   }
 
   const saveBat = async (data) => {
-    const result = editingBat
-      ? await batScriptApi.update(editingBat.id, data)
-      : await batScriptApi.create(data)
-    if (result?.error) {
-      window.alert(t('common.savingFailed') + result.error)
-      return
+    try {
+      const result = editingBat
+        ? await batScriptApi.update(editingBat.id, data)
+        : await batScriptApi.create(data)
+      if (result?.error) throw new Error(result.error)
+      await refreshBatScripts()
+      setBatModalOpen(false)
+      setEditingBat(null)
+    } catch (error) {
+      notify.error(t('common.savingFailed') + error.message)
     }
-    await refreshBatScripts()
-    setBatModalOpen(false)
-    setEditingBat(null)
   }
 
   const deleteBat = async (item) => {
@@ -693,12 +692,13 @@ function SoftwareLibrary() {
       icon: 'danger'
     })
     if (!confirmed) return
-    const result = await batScriptApi.remove(item.id)
-    if (result?.error) {
-      window.alert(t('software.deleteFailed') + result.error)
-      return
+    try {
+      const result = await batScriptApi.remove(item.id)
+      if (result?.error) throw new Error(result.error)
+      await refreshBatScripts()
+    } catch (error) {
+      notify.error(t('software.deleteFailed') + error.message)
     }
-    await refreshBatScripts()
   }
 
   const runBat = async (item) => {
@@ -833,13 +833,6 @@ function SoftwareLibrary() {
           {t('software.results', { count: activeTab === 'software' ? filteredSoftware.length : filteredBatScripts.length })}
         </span>
       </div>
-
-      {/* 批量添加结果提示，点击可关闭 */}
-      {activeTab === 'software' && notice && (
-        <div className="bulk-notice" onClick={() => setNotice('')}>
-          {notice}
-        </div>
-      )}
 
       {activeTab === 'software' && (software.length === 0 ? (
         <GlassCard hover={false} className="empty-state page-fill-state">

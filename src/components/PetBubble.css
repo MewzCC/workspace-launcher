@@ -17,9 +17,9 @@ body.pet-bubble-window-body::after { display: none; }
   position: absolute;
   top: 6px;
   left: 6px;
-  width: max-content;
-  min-width: 108px;
-  max-width: 336px;
+  width: var(--pet-bubble-width, 336px);
+  max-height: var(--pet-bubble-max-height, 400px);
+  overflow: hidden;
   padding: 9px 12px;
   color: var(--brand-foreground);
   background:
@@ -45,6 +45,10 @@ body.pet-bubble-window-body::after { display: none; }
 
 /* 气泡内 Markdown 适配：窄气泡中压缩标题/列表/代码 */
 .pet-floating-bubble .pet-bubble-md {
+  max-height: calc(var(--pet-bubble-max-height, 400px) - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   color: var(--brand-foreground);
   font-size: 13px;
   font-weight: 500;

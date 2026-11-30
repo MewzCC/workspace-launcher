@@ -129,6 +129,11 @@ export default {
     version: 'バージョン'
   },
   petCenter: {
+    desktopEnabled: 'デスクトップの相棒を有効にする', desktopEnabledDesc: 'この相棒のデスクトップウィンドウを有効にします。オフにするとペット、チャット、吹き出しを閉じます。',
+    dialogOnly: 'チャットのみ表示', dialogOnlyDesc: 'ペットの姿を隠し、入力欄と吹き出しを残します。ハンドルをドラッグするか、フォーカスして矢印キーで移動できます。',
+    openDesktopChat: 'デスクトップチャットを開く', moveDesktopChat: 'チャットを移動（矢印キー、Shift で加速）',
+    bubbleSize: '吹き出しのサイズ', bubbleSizeDesc: 'このペット専用の設定をすぐに保存します。短い返信は高さを自動調整し、長い返信はスクロールできます。',
+    bubbleWidth: '吹き出しの幅', bubbleMaxHeight: '吹き出しの最大高さ',
     switchPet: "ペットを切り替え",
     customBackground: "背景をカスタマイズ",
     cropBackground: "背景をトリミング",

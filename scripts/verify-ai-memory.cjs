@@ -4,11 +4,25 @@ const os = require('os')
 const path = require('path')
 const { app } = require('electron')
 
-const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'launchpad-ai-memory-'))
+if (!app) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'launchpad-ai-memory-'))
+  const result = require('child_process').spawnSync(require('electron'), [__filename], {
+    stdio: 'inherit', env: { ...process.env, LAUNCHPAD_MEMORY_TEST_ROOT: root }, timeout: 60000
+  })
+  if (path.dirname(path.resolve(root)).toLowerCase() !== path.resolve(os.tmpdir()).toLowerCase() || !path.basename(root).startsWith('launchpad-ai-memory-')) throw new Error('Invalid memory test root')
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  if (result.error) throw result.error
+  process.exit(result.status ?? 1)
+}
+const testRoot = process.env.LAUNCHPAD_MEMORY_TEST_ROOT
+if (!testRoot) throw new Error('Run this verification with Node so cleanup happens after Electron exits')
 process.env.PORTABLE_EXECUTABLE_DIR = testRoot
+app.setPath('appData', path.join(testRoot, 'appData'))
+app.setPath('userData', path.join(testRoot, 'userData'))
 
 app.whenReady().then(async () => {
-  app.setPath('userData', path.join(testRoot, 'userData'))
+  const databasePath = require('../electron/services/storageService.cjs').getDatabasePath()
+  assert(databasePath.startsWith(testRoot + path.sep), 'The test database must stay inside its temporary directory')
   const db = require('../electron/db/index.cjs')
   const { conversationDao, memoryDao, petSocialMemoryDao, settingsDao } = db
 
@@ -119,11 +133,9 @@ app.whenReady().then(async () => {
   assert.strictEqual(memoryDao.list(undefined, duplicateId).length, 0)
 
   db.closeDb()
-  fs.rmSync(testRoot, { recursive: true, force: true })
   console.log('AI conversation and memory verification passed.')
   app.quit()
 }).catch((error) => {
   console.error(error)
-  try { fs.rmSync(testRoot, { recursive: true, force: true }) } catch (_) {}
   app.exit(1)
 })

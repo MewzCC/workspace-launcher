@@ -129,6 +129,11 @@ export default {
     version: '版本'
   },
   petCenter: {
+    desktopEnabled: '启用桌面陪伴', desktopEnabledDesc: '开启当前桌宠的桌面浮窗；关闭后同时收起宠物、对话框和气泡。',
+    dialogOnly: '仅显示对话框', dialogOnlyDesc: '隐藏宠物形象，保留聊天输入框和回复气泡。可用左侧手柄拖动，或聚焦手柄后按方向键移动。',
+    openDesktopChat: '打开桌面对话', moveDesktopChat: '移动对话框（方向键移动，Shift 加速）',
+    bubbleSize: '气泡大小', bubbleSizeDesc: '宽度与最大高度仅对当前桌宠生效，立即保存。短回复自动收缩高度，长回复可滚动阅读。',
+    bubbleWidth: '气泡宽度', bubbleMaxHeight: '气泡最大高度',
     switchPet: "切换桌宠",
     customBackground: "自定义背景",
     cropBackground: "裁剪背景",

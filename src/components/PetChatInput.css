@@ -86,6 +86,16 @@ body.pet-chat-window-body::after { display: none; }
 
 .pet-chat-input .pet-chat-input__tool:disabled { opacity: .4; cursor: default; }
 
+.pet-chat-input .pet-chat-input__drag {
+  width: 24px;
+  color: var(--brand-muted-foreground);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.pet-chat-input .pet-chat-input__drag:active { cursor: grabbing; }
+.pet-chat-input .pet-chat-input__drag:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+
 .pet-chat-input__send {
   color: var(--brand-primary-foreground, #fff);
   background: var(--brand-primary);

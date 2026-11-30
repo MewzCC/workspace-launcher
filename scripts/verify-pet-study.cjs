@@ -1,7 +1,15 @@
 const assert = require('assert')
 const { app } = require('electron')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'launchpad-pet-study-'))
+process.env.PORTABLE_EXECUTABLE_DIR = testRoot
+app.setPath('appData', path.join(testRoot, 'appData'))
+app.setPath('userData', path.join(testRoot, 'userData'))
 
 app.whenReady().then(() => {
+  assert(require('../electron/services/storageService.cjs').getDatabasePath().startsWith(testRoot + path.sep))
   const dbApi = require('../electron/db/index.cjs')
   const dao = dbApi.petStudyDao
   const db = dbApi.getDb()

@@ -17,6 +17,7 @@ if (!app) {
 const testRoot = process.env.LAUNCHPAD_DRAG_TEST_ROOT
 if (!testRoot) throw new Error('Run this verification with Node so cleanup happens after Electron exits')
 app.setPath('userData', path.join(testRoot, 'userData'))
+app.setPath('appData', path.join(testRoot, 'appData'))
 process.env.PORTABLE_EXECUTABLE_DIR = path.resolve(__dirname, '..')
 
 app.whenReady().then(() => {

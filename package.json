@@ -1,6 +1,6 @@
 {
   "name": "workspace-launcher",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "LaunchPad：面向 Windows 的开源工作空间管理与软件一键启动工具",
   "author": "MewzCC",
   "license": "MIT",
@@ -22,13 +22,14 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "test:notifications": "electron scripts/verify-notifications.cjs",
-    "test:ai-memory": "electron scripts/verify-ai-memory.cjs",
+    "test:ai-memory": "node scripts/verify-ai-memory.cjs",
     "test:workbench-layout": "npm run build && electron scripts/verify-workbench-layout.cjs",
     "test:ipc": "node scripts/verify-ipc.cjs",
     "test:pet-drag": "node scripts/verify-pet-drag-animation.cjs",
+    "test:pet-dialog": "electron scripts/verify-pet-dialog.cjs",
     "test:pet-performance": "node scripts/verify-pet-performance.cjs",
     "test:live2d-runtime": "node scripts/verify-live2d-runtime.cjs",
-    "test:pet-import": "electron scripts/verify-pet-import.cjs",
+    "test:pet-import": "node scripts/verify-pet-import.cjs",
     "test:pet-import:ui": "npm run build && node scripts/run-pet-import-ui.cjs",
     "test:pet-import:dev": "npm run build && node scripts/verify-pet-import-dev.cjs",
     "test:pet-study": "electron scripts/verify-pet-study.cjs",
@@ -159,4 +160,3 @@
     }
   }
 }
-

@@ -51,7 +51,10 @@ __pycache__/
 *.pyc
 
 # Database
+LaunchPadData/
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 

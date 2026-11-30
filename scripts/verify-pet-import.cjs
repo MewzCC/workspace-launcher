@@ -7,6 +7,17 @@ const path = require('path')
 const { app, nativeImage, BrowserWindow, dialog } = require('electron')
 const AdmZip = require('adm-zip')
 
+if (!app) {
+  const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'launchpad-import-test-'))
+  const result = require('child_process').spawnSync(require('electron'), [__filename], {
+    stdio: 'inherit', env: { ...process.env, LAUNCHPAD_TEST_ROOT: testRoot }, timeout: 60000
+  })
+  if (path.dirname(path.resolve(testRoot)).toLowerCase() !== path.resolve(os.tmpdir()).toLowerCase() || !path.basename(testRoot).startsWith('launchpad-import-test-')) throw new Error('Invalid import test root')
+  fs.rmSync(testRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  if (result.error) throw result.error
+  process.exit(result.status ?? 1)
+}
+
 const root = process.env.LAUNCHPAD_TEST_ROOT || fs.mkdtempSync(path.join(os.tmpdir(), 'launchpad-import-test-'))
 process.env.PORTABLE_EXECUTABLE_DIR = root
 app.setPath('appData', path.join(root, 'appData'))
@@ -243,7 +254,7 @@ async function verifyUI(source) {
       const zipPath = path.join(root, 'exported-skill.zip')
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: zipPath })
       await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.pet-import-skill button')).find(b => b.textContent.includes('导出生成')).click()`)
-      await waitFor(win, `document.querySelector('.pet-import-skill [role="status"]')?.textContent.includes('已保存')`)
+      await waitFor(win, `document.querySelector('.toast--success')?.textContent.includes('已保存')`)
       const archive = new AdmZip(zipPath)
       assert(archive.getEntry('create-launchpad-pet/SKILL.md'))
       assert(archive.getEntry('create-launchpad-pet/scripts/package_custom_pet.py'))

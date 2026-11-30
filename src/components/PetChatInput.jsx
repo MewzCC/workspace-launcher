@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Monitor, Send, X } from 'lucide-react'
+import { GripVertical, ImagePlus, Monitor, Send, X } from 'lucide-react'
 import { aiApi, petApi } from '../lib/ipc'
 import { useT } from '../hooks/useT'
 import { MAX_CHAT_IMAGES, clipboardImageFiles, fileToChatImage } from '../lib/chatImages'
@@ -18,6 +18,7 @@ function PetChatInput() {
   const [attachments, setAttachments] = useState([])
   const [imageBusy, setImageBusy] = useState(false)
   const [visionEnabled, setVisionEnabled] = useState(false)
+  const [dialogOnly, setDialogOnly] = useState(false)
   const inputRef = useRef(null)
   const imageInputRef = useRef(null)
   const streamBufferRef = useRef('')
@@ -57,6 +58,8 @@ function PetChatInput() {
       setMessages(result.messages || [])
     }).catch(() => {})
     loadConversation()
+    petApi.getConfig(instanceId).then(config => setDialogOnly(Boolean(config.settings.dialogOnly))).catch(() => {})
+    const unsubscribeConfig = petApi.onConfigChanged(config => setDialogOnly(Boolean(config.settings.dialogOnly)))
     aiApi.getConfig(instanceId)
       .then((config) => setVisionEnabled(config?.visionEnabled !== false))
       .catch(() => setVisionEnabled(false))
@@ -74,6 +77,7 @@ function PetChatInput() {
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       unsubscribe()
+      unsubscribeConfig()
       unsubscribeDelta()
       window.removeEventListener('keydown', handleKeyDown)
       stopTypewriter()
@@ -189,6 +193,36 @@ function PetChatInput() {
         </div>
       )}
       <div className="pet-chat-input__row">
+        {dialogOnly && (
+          <button
+            className="pet-chat-input__drag"
+            type="button"
+            title={t('petCenter.moveDesktopChat')}
+            aria-label={t('petCenter.moveDesktopChat')}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return
+              event.preventDefault()
+              event.currentTarget.setPointerCapture(event.pointerId)
+              petApi.dragStart(instanceId)
+            }}
+            onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) petApi.dragMove(instanceId) }}
+            onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}
+            onLostPointerCapture={() => petApi.dragEnd(instanceId)}
+            onKeyDown={(event) => {
+              const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+              if (!direction) return
+              event.preventDefault()
+              petApi.getConfig(instanceId).then(config => {
+                const position = config.settings.position || { x: window.screenX + window.outerWidth / 2 - config.settings.dimensions.width / 2, y: window.screenY }
+                const step = event.shiftKey ? 30 : 10
+                petApi.move(position.x + direction[0] * step, position.y + direction[1] * step, instanceId)
+                petApi.savePosition(instanceId)
+              }).catch(() => {})
+            }}
+          >
+            <GripVertical size={16} aria-hidden="true" />
+          </button>
+        )}
         {visionEnabled && (
           <>
             <button

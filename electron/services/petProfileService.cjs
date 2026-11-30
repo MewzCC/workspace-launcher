@@ -10,6 +10,9 @@ const DEFAULT_BEHAVIOR = {
   roamRange: 0.7,
   roamActivity: 1,
   alwaysOnTop: true,
+  dialogOnly: false,
+  bubbleWidth: 336,
+  bubbleMaxHeight: 400,
   position: null
 }
 
@@ -48,6 +51,9 @@ function normalize(profile = {}, defaults = {}) {
     roamRange: clamp(profile.roamRange, 0.2, 1, DEFAULT_BEHAVIOR.roamRange),
     roamActivity: clamp(profile.roamActivity, 0.5, 2, DEFAULT_BEHAVIOR.roamActivity),
     alwaysOnTop: typeof profile.alwaysOnTop === 'boolean' ? profile.alwaysOnTop : DEFAULT_BEHAVIOR.alwaysOnTop,
+    dialogOnly: typeof profile.dialogOnly === 'boolean' ? profile.dialogOnly : DEFAULT_BEHAVIOR.dialogOnly,
+    bubbleWidth: Math.round(clamp(profile.bubbleWidth, 200, 720, DEFAULT_BEHAVIOR.bubbleWidth)),
+    bubbleMaxHeight: Math.round(clamp(profile.bubbleMaxHeight, 80, 640, DEFAULT_BEHAVIOR.bubbleMaxHeight)),
     position: validPosition(profile.position)
   }
 }

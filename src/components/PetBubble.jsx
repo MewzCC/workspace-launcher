@@ -8,6 +8,8 @@ function PetBubble() {
   const [payload, setPayload] = useState(null)
   const [placement, setPlacement] = useState('top')
   const bubbleRef = useRef(null)
+  const contentRef = useRef(null)
+  const stickToBottomRef = useRef(true)
   const reportedSizeRef = useRef('')
 
   useEffect(() => {
@@ -35,18 +37,27 @@ function PetBubble() {
       petApi.reportBubbleSize({ width, height }, instanceId)
     }
     const frame = requestAnimationFrame(report)
+    const observer = new ResizeObserver(report)
+    observer.observe(bubbleRef.current)
     document.fonts?.ready?.then(report).catch(() => {})
     return () => {
       cancelled = true
       cancelAnimationFrame(frame)
+      observer.disconnect()
     }
   }, [instanceId, payload])
 
+  useLayoutEffect(() => {
+    if (contentRef.current && stickToBottomRef.current) contentRef.current.scrollTop = contentRef.current.scrollHeight
+  }, [payload])
+
   if (!payload) return null
   return (
-    <div ref={bubbleRef} className={`pet-floating-bubble pet-floating-bubble--${placement}`}>
+    <div ref={bubbleRef} className={`pet-floating-bubble pet-floating-bubble--${placement}`} style={{ '--pet-bubble-width': `${payload.width || 336}px`, '--pet-bubble-max-height': `${payload.maxHeight || 400}px` }}>
       <div
+        ref={contentRef}
         className="md-render pet-bubble-md"
+        onScroll={(event) => { const node = event.currentTarget; stickToBottomRef.current = node.scrollHeight - node.clientHeight - node.scrollTop < 8 }}
         dangerouslySetInnerHTML={{ __html: renderMarkdown(payload.text) }}
       />
     </div>

@@ -1218,13 +1218,18 @@ function PetCenter() {
           <div className="pet-settings-card" hidden={settingsSection !== 'behavior'}>
             <div className="pet-section-title"><div><span>BEHAVIOR</span><h2>{t('petCenter.desktopBehavior')}</h2></div><Settings2 size={20} /></div>
             <div className="pet-profile-scope"><Bot size={17} /><div><strong>{t('petCenter.profileScopedTitle')}</strong><span>{t('petCenter.profileScopedDesc', { name: config.model.displayName || aiConfig.petName })}</span></div></div>
-            <SettingToggle title={t('petCenter.showPet')} desc={t('petCenter.showPetDesc')} checked={config.settings.enabled} onChange={toggleEnabled} />
+            <SettingToggle title={t('petCenter.desktopEnabled')} desc={t('petCenter.desktopEnabledDesc')} checked={config.settings.enabled} onChange={toggleEnabled} />
+            <SettingToggle title={t('petCenter.dialogOnly')} desc={t('petCenter.dialogOnlyDesc')} checked={config.settings.dialogOnly} onChange={(value) => updatePetSetting({ dialogOnly: value })} />
+            {config.settings.dialogOnly && <GlowButton variant="ghost" size="sm" disabled={!config.settings.enabled} onClick={() => petApi.setChatOpen(true, config.model.id).catch(error => notify.error(error.message))}><MessageCircle size={16} />{t('petCenter.openDesktopChat')}</GlowButton>}
             <SettingToggle title={t('petCenter.roaming')} desc={t('petCenter.roamingDesc')} checked={config.settings.roaming} onChange={(value) => updatePetSetting({ roaming: value })} />
             <RangeSetting title={t('petCenter.roamRange')} value={config.settings.roamRange} min="0.2" max="1" step="0.05" disabled={!config.settings.roaming} suffix={`${Math.round(config.settings.roamRange * 100)}%`} onChange={(value) => updatePetSetting({ roamRange: value })} />
             <RangeSetting title={t('petCenter.roamActivity')} value={config.settings.roamActivity} min="0.5" max="2" step="0.1" disabled={!config.settings.roaming} suffix={`${Math.round(config.settings.roamActivity * 100)}%`} onChange={(value) => updatePetSetting({ roamActivity: value })} />
             <SettingToggle title={t('petCenter.alwaysOnTop')} desc={t('petCenter.alwaysOnTopDesc')} checked={config.settings.alwaysOnTop} onChange={(value) => updatePetSetting({ alwaysOnTop: value })} />
             <RangeSetting title={t('petCenter.petSize')} value={config.settings.scale} min="0.65" max="1.35" step="0.05" suffix={`${Math.round(config.settings.scale * 100)}%`} onChange={(value) => updatePetSetting({ scale: value })} />
             <RangeSetting title={t('petCenter.opacity')} value={config.settings.opacity} min="0.55" max="1" step="0.05" suffix={`${Math.round(config.settings.opacity * 100)}%`} onChange={(value) => updatePetSetting({ opacity: value })} />
+            <div className="pet-setting-row"><div><strong>{t('petCenter.bubbleSize')}</strong><span>{t('petCenter.bubbleSizeDesc')}</span></div></div>
+            <RangeSetting title={t('petCenter.bubbleWidth')} value={config.settings.bubbleWidth} min="200" max="720" step="4" suffix={`${config.settings.bubbleWidth} px`} onChange={(value) => updatePetSetting({ bubbleWidth: value })} />
+            <RangeSetting title={t('petCenter.bubbleMaxHeight')} value={config.settings.bubbleMaxHeight} min="80" max="640" step="10" suffix={`${config.settings.bubbleMaxHeight} px`} onChange={(value) => updatePetSetting({ bubbleMaxHeight: value })} />
           </div>
 
           <div className="pet-settings-card pet-shell-permission" hidden={settingsSection !== 'capabilities'}>

@@ -130,16 +130,21 @@ function Sidebar() {
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1025px)').matches)
   const [railGroup, setRailGroup] = useState(null)
   const rail = collapsed && desktop
-  const [openGroup, setOpenGroup] = useState(() => {
-    try { return localStorage.getItem('lp-nav-group') || 'work' } catch { return 'work' }
+  const [openGroups, setOpenGroups] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('lp-nav-groups') || 'null')
+      if (Array.isArray(saved)) return saved.filter(key => groups.some(group => group.key === key))
+      const legacy = localStorage.getItem('lp-nav-group')
+      return legacy === null ? ['work'] : groups.filter(group => group.key === legacy).map(group => group.key)
+    } catch { return ['work'] }
   })
   useEffect(() => {
     const group = groups.find((item) => item.items.some((child) => child.key === currentView))
-    setOpenGroup(group?.key || '')
+    if (group) setOpenGroups(current => current.includes(group.key) ? current : [...current, group.key])
   }, [currentView])
   useEffect(() => {
-    try { localStorage.setItem('lp-nav-group', openGroup) } catch { /* Storage may be unavailable. */ }
-  }, [openGroup])
+    try { localStorage.setItem('lp-nav-groups', JSON.stringify(openGroups)) } catch { /* Storage may be unavailable. */ }
+  }, [openGroups])
   useEffect(() => {
     if (!mobileNavOpen) return undefined
     const close = (event) => { if (event.key === 'Escape') setMobileNav(false) }
@@ -237,7 +242,7 @@ function Sidebar() {
         <nav className="nav-list">
           {groups.map((group) => {
             const Icon = group.icon
-            const expanded = rail ? railGroup?.key === group.key : openGroup === group.key
+            const expanded = rail ? railGroup?.key === group.key : openGroups.includes(group.key)
             const active = group.items.some((item) => item.key === currentView)
             return (
               <div className={`nav-group ${expanded ? 'is-open' : ''}`} key={group.key} data-nav-group={group.key}>
@@ -248,7 +253,7 @@ function Sidebar() {
                     if (rail) {
                       if (expanded) setRailGroup(null)
                       else openRailGroup(group, event.currentTarget)
-                    } else setOpenGroup(expanded ? '' : group.key)
+                    } else setOpenGroups(current => current.includes(group.key) ? current.filter(key => key !== group.key) : [...current, group.key])
                   }}
                   onKeyDown={(event) => {
                     if (!rail || event.key !== 'ArrowDown') return

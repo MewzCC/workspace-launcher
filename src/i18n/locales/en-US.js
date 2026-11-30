@@ -129,6 +129,11 @@ export default {
     version: 'Version'
   },
   petCenter: {
+    desktopEnabled: 'Enable desktop companion', desktopEnabledDesc: 'Enable this companion’s desktop windows. Turning this off closes the pet, chat bar and speech bubble.',
+    dialogOnly: 'Show chat only', dialogOnlyDesc: 'Hide the pet while keeping the chat bar and replies. Drag the handle, or focus it and use the arrow keys to move.',
+    openDesktopChat: 'Open desktop chat', moveDesktopChat: 'Move chat (arrow keys; Shift for larger steps)',
+    bubbleSize: 'Speech bubble size', bubbleSizeDesc: 'Saved immediately for this pet. Short replies fit their content; long replies scroll within the maximum height.',
+    bubbleWidth: 'Bubble width', bubbleMaxHeight: 'Maximum bubble height',
     switchPet: "Switch companion",
     customBackground: "Custom background",
     cropBackground: "Crop background",

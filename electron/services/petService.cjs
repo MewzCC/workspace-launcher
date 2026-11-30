@@ -103,6 +103,7 @@ class PetInstance {
     this.bubbleWindow = null
     this.quickAddWindow = null
     this.chatOpen = false
+    this.dialogOnly = false
     this.chatHeight = CHAT.height
     this.bubbleTimer = null
     this.bubblePayload = null
@@ -120,14 +121,13 @@ class PetInstance {
   }
   position() { return profile(this.id).position || home(this.id, Math.max(0, activeIds().indexOf(this.id))) }
   setBounds(x, y) {
-    if (!this.petWindow || this.petWindow.isDestroyed()) return
     const size = dimensions(this.id)
     const point = clamp(this.id, x, y)
     const bounds = { ...point, width: size.width, height: size.height }
     this.petBounds = bounds
     this.enforcing = true
     try {
-      this.petWindow.setBounds(bounds, false)
+      if (this.petWindow && !this.petWindow.isDestroyed()) this.petWindow.setBounds(bounds, false)
       // 程序驱动的连续移动不能依赖 Windows 的 move 事件；系统会合并高频事件，
       // 导致独立气泡/聊天窗口停留在旧坐标。直接使用本次目标 bounds 同步所有浮层。
       this.positionOverlays(undefined, undefined, bounds)
@@ -151,10 +151,10 @@ class PetInstance {
     if (next) this.setBounds(next.x, next.y)
   }
   startDrag() {
-    if (!this.petWindow || this.petWindow.isDestroyed()) return
+    if (!this.petWindow && !this.chatWindow) return
     this.flushMove()
     const cursor = screen.getCursorScreenPoint()
-    const pet = this.petBounds || this.petWindow.getBounds()
+    const pet = this.petBounds || { ...this.position(), ...dimensions(this.id) }
     this.dragOffset = { x: cursor.x - pet.x, y: cursor.y - pet.y }
   }
   moveDrag() {
@@ -171,8 +171,8 @@ class PetInstance {
   }
   savePosition() {
     this.flushMove()
-    if (!this.petWindow || this.petWindow.isDestroyed()) return
-    const [x, y] = this.petWindow.getPosition()
+    if (!this.petBounds) return
+    const { x, y } = this.petBounds
     petProfileService.update(this.id, { position: { x, y } })
   }
   createPet() {
@@ -181,7 +181,7 @@ class PetInstance {
     const pos = this.position()
     const p = profile(this.id)
     const win = new BrowserWindow({
-      ...size, ...pos, transparent: true, backgroundColor: '#00000000', frame: false, alwaysOnTop: p.alwaysOnTop,
+      ...size, ...pos, show: false, transparent: true, backgroundColor: '#00000000', frame: false, alwaysOnTop: p.alwaysOnTop,
       skipTaskbar: true, resizable: false, hasShadow: false, focusable: false, minimizable: false, maximizable: false, fullscreenable: false,
       webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, '../preload/index.cjs') }
     })
@@ -200,7 +200,10 @@ class PetInstance {
     load(win, 'pet', this.id)
     return win
   }
-  show() { const win = this.createPet(); win.showInactive(); return win }
+  show() {
+    if (profile(this.id).dialogOnly) { this.setChat(true); return this.chatWindow }
+    const win = this.createPet(); win.showInactive(); return win
+  }
   destroy() {
     clearTimeout(this.bubbleTimer)
     if (this.moveImmediate) clearImmediate(this.moveImmediate)
@@ -218,7 +221,7 @@ class PetInstance {
   createChat() {
     if (this.chatWindow && !this.chatWindow.isDestroyed()) return this.chatWindow
     const win = new BrowserWindow({
-      width: CHAT.width, height: this.chatHeight, transparent: true, backgroundColor: '#00000000', frame: false, show: false, resizable: false,
+      width: this.chatWidth(), height: this.chatHeight, transparent: true, backgroundColor: '#00000000', frame: false, show: false, resizable: false,
       alwaysOnTop: profile(this.id).alwaysOnTop, skipTaskbar: true, hasShadow: false,
       webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, '../preload/index.cjs') }
     })
@@ -244,17 +247,28 @@ class PetInstance {
     this.positionOverlays()
     return { height: value }
   }
+  bubbleAppearance() {
+    const p = profile(this.id)
+    const position = this.petBounds || this.position()
+    const { workArea } = screen.getDisplayNearestPoint(position)
+    return {
+      width: Math.max(1, Math.min(p.bubbleWidth, workArea.width - 12)),
+      maxHeight: Math.max(1, Math.min(p.bubbleMaxHeight, workArea.height - 12))
+    }
+  }
+  chatWidth() { return profile(this.id).dialogOnly ? this.bubbleAppearance().width + 12 : CHAT.width }
   createBubble() {
     if (this.bubbleWindow && !this.bubbleWindow.isDestroyed()) return this.bubbleWindow
     const win = new BrowserWindow({
       // 宽度足够完成最终排版，高度保持最小；内容可自然溢出并回报真实高度。
       // 即使尺寸回报延迟，也不会留下大块不断增长的透明画布。
-      width: 360, height: 64, transparent: true, backgroundColor: '#00000000', frame: false, show: false, focusable: false, resizable: false,
+      width: this.bubbleAppearance().width + 12, height: 64, transparent: true, backgroundColor: '#00000000', frame: false, show: false, focusable: false, resizable: false,
       alwaysOnTop: profile(this.id).alwaysOnTop, skipTaskbar: true, hasShadow: false,
       webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, '../preload/index.cjs') }
     })
     this.bubbleWindow = win
-    win.setIgnoreMouseEvents(true)
+    // Long replies remain scrollable without taking keyboard focus from the chat bar.
+    win.setIgnoreMouseEvents(false)
     win.webContents.on('did-finish-load', () => {
       if (this.bubblePayload) win.webContents.send('pet:bubbleContent', this.bubblePayload)
       if (this.bubblePlacement) win.webContents.send('pet:bubblePlacement', this.bubblePlacement)
@@ -296,21 +310,25 @@ class PetInstance {
     return { success: true, open: true }
   }
   positionOverlays(width, height, petBounds) {
-    if (!this.petWindow || this.petWindow.isDestroyed()) return
     // 目标 bounds 是桌宠移动的唯一可信位置。Windows 的 getBounds() 在连续
     // setBounds 后可能短暂返回旧坐标，尺寸回报不能使用它重新锚定气泡。
-    const pet = petBounds || this.petBounds || this.petWindow.getBounds()
+    const pet = petBounds || this.petBounds || { ...this.position(), ...dimensions(this.id) }
+    const dialogOnly = profile(this.id).dialogOnly
+    let bubbleAnchor = pet
     const { workArea } = screen.getDisplayNearestPoint({ x: pet.x, y: pet.y })
     if (this.chatWindow && !this.chatWindow.isDestroyed()) {
       const height = this.chatHeight
-      const x = Math.min(workArea.x + workArea.width - CHAT.width, Math.max(workArea.x, Math.round(pet.x + pet.width / 2 - CHAT.width / 2)))
-      const y = Math.min(workArea.y + workArea.height - height, pet.y + pet.height + 6)
-      setBoundsIfChanged(this.chatWindow, { x, y, width: CHAT.width, height })
+      const width = this.chatWidth()
+      const x = Math.min(workArea.x + workArea.width - width, Math.max(workArea.x, Math.round(pet.x + pet.width / 2 - width / 2)))
+      const y = Math.max(workArea.y, Math.min(workArea.y + workArea.height - height, dialogOnly ? pet.y : pet.y + pet.height + 6))
+      const target = { x, y, width, height }
+      setBoundsIfChanged(this.chatWindow, target)
+      if (dialogOnly) bubbleAnchor = target
     }
     if (this.bubbleWindow && !this.bubbleWindow.isDestroyed()) {
       const w = width || this.bubbleWindow.getBounds().width
       const h = height || this.bubbleWindow.getBounds().height
-      const target = calculateBubbleBounds(pet, { width: w, height: h }, workArea)
+      const target = calculateBubbleBounds(bubbleAnchor, { width: w, height: h }, workArea)
       setBoundsIfChanged(this.bubbleWindow, { x: target.x, y: target.y, width: w, height: h })
       const placement = target.placement
       if (this.bubblePlacement !== placement) {
@@ -330,8 +348,9 @@ class PetInstance {
   }
   resizeBubble(size = {}) {
     if (!this.bubbleWindow || this.bubbleWindow.isDestroyed()) return
-    let width = Math.min(360, Math.max(120, Math.ceil(size.width || 220)))
-    let height = Math.min(420, Math.max(42, Math.ceil(size.height || 64)))
+    const appearance = this.bubbleAppearance()
+    let width = Math.min(appearance.width + 12, Math.max(120, Math.ceil(size.width || 220)))
+    let height = Math.min(appearance.maxHeight + 12, Math.max(42, Math.ceil(size.height || 64)))
     // 同一段气泡内容只允许首次测量决定尺寸；后续布局/字体回调可以收缩，
     // 但绝不能继续放大透明窗口，从主进程侧彻底阻断尺寸正反馈。
     if (this.bubbleMeasuredSize) {
@@ -346,7 +365,7 @@ class PetInstance {
     const content = String(text || '').trim().slice(0, 1200)
     if (!content || !activeIds().includes(this.id)) return { success: false }
     const duration = calculatePetBubbleDuration(content, minimum)
-    this.bubblePayload = { text: content, duration, instanceId: this.id }
+    this.bubblePayload = { text: content, duration, instanceId: this.id, ...this.bubbleAppearance() }
     this.bubbleMeasuredSize = null
     const win = this.createBubble()
     if (!win.webContents.isLoading()) win.webContents.send('pet:bubbleContent', this.bubblePayload)
@@ -360,19 +379,39 @@ class PetInstance {
     return { success: true, duration }
   }
   action(action = {}) {
-    if (!this.petWindow || this.petWindow.isDestroyed()) return
     if (action.bubble) this.bubble(action.bubble, action.bubbleDuration)
+    if (!this.petWindow || this.petWindow.isDestroyed()) return
     const { bubble, bubbleDuration, ...visual } = action
     this.petWindow.webContents.send('pet:action', visual)
   }
   refresh() {
-    const win = this.show()
+    if (!activeIds().includes(this.id)) return
     const p = profile(this.id)
-    const b = win.getBounds()
-    this.setBounds(b.x, b.y)
-    win.setOpacity(p.opacity)
-    win.setAlwaysOnTop(p.alwaysOnTop, 'screen-saver')
-    win.webContents.send('pet:configChanged', this.config())
+    if (p.dialogOnly) {
+      if (this.petWindow && !this.petWindow.isDestroyed()) {
+        this.savePosition()
+        this.dragOffset = null
+        this.petWindow.destroy()
+      }
+      if (!this.dialogOnly) this.setChat(true)
+    } else {
+      const win = this.show()
+      const b = win.getBounds()
+      this.setBounds(b.x, b.y)
+      win.setOpacity(p.opacity)
+    }
+    this.dialogOnly = p.dialogOnly
+    this.positionOverlays()
+    if (this.bubblePayload && this.bubbleWindow && !this.bubbleWindow.isDestroyed()) {
+      this.bubblePayload = { ...this.bubblePayload, ...this.bubbleAppearance() }
+      this.bubbleMeasuredSize = null
+      this.bubbleWindow.webContents.send('pet:bubbleContent', this.bubblePayload)
+    }
+    for (const win of [this.petWindow, this.chatWindow, this.bubbleWindow]) {
+      if (!win || win.isDestroyed()) continue
+      win.setAlwaysOnTop(p.alwaysOnTop, 'screen-saver')
+      win.webContents.send('pet:configChanged', this.config())
+    }
   }
 }
 
@@ -439,7 +478,7 @@ const idSchema = v.optional(v.str({ max: 200 }))
 const positionSchema = v.obj({ x: v.num(), y: v.num() })
 const actionSchema = v.obj({ state: v.optional(v.oneOf(PET_ACTIONS)), bubble: v.optional(v.str({ max: 1200 })), duration: v.optional(v.num()) })
 const bubbleSizeSchema = v.obj({ width: v.optional(v.num()), height: v.optional(v.num()) })
-const settingsSchema = v.obj({ scale: v.optional(v.num()), opacity: v.optional(v.num()), roaming: v.optional(v.bool()), roamRange: v.optional(v.num()), roamActivity: v.optional(v.num()), alwaysOnTop: v.optional(v.bool()) })
+const settingsSchema = v.obj({ scale: v.optional(v.num()), opacity: v.optional(v.num()), roaming: v.optional(v.bool()), roamRange: v.optional(v.num()), roamActivity: v.optional(v.num()), alwaysOnTop: v.optional(v.bool()), dialogOnly: v.optional(v.bool()), bubbleWidth: v.optional(v.num({ integer: true, min: 200, max: 720 })), bubbleMaxHeight: v.optional(v.num({ integer: true, min: 80, max: 640 })) })
 const studyEntrySchema = v.obj({ language: v.optional(v.str({ max: 24 })), term: v.str({ min: 1, max: 120 }), meaning: v.optional(v.str({ max: 500 })), pronunciation: v.optional(v.str({ max: 120 })), example: v.optional(v.str({ max: 500 })), exampleTranslation: v.optional(v.str({ max: 500 })) })
 const studySettingsSchema = v.obj({ mode: v.optional(v.oneOf(petStudyService.MODES)), language: v.optional(v.str({ max: 24 })), intervalSeconds: v.optional(v.num({ integer: true, min: 5, max: 600 })), quickAddShortcut: v.optional(v.str({ max: 80 })), modeSwitchShortcut: v.optional(v.str({ max: 80 })), autoSeedEnglish: v.optional(v.bool()) })
 const studySearchSchema = v.obj({ language: v.str({ min: 1, max: 24 }), query: v.optional(v.str({ max: 200 })), limit: v.optional(v.num({ integer: true, min: 1, max: 100 })), offset: v.optional(v.num({ integer: true, min: 0, max: 100000 })) })
@@ -521,7 +560,7 @@ function init(nextCallbacks) {
   interactionService.init({
     getActivePetIds: activeIds,
     canAutoInteract: () => !isAnyChatOpen(),
-    showSpeech: (id, text) => { const item = instance(id, false); item?.show(); item?.action({ state: 'wave', bubble: text, duration: 2400 }) }
+    showSpeech: (id, text) => { const item = instance(id, false); if (!profile(id).dialogOnly) item?.show(); item?.action({ state: 'wave', bubble: text, duration: 2400 }) }
   })
   petStudyService.init({
     getActivePetIds: activeIds,

@@ -25,6 +25,7 @@ export const workspaceApi = {
 }
 
 export const shortcutApi = {
+  update: (workspaceId, accelerator) => unwrap(api.shortcut.update(workspaceId, accelerator)),
   status: () => unwrap(api.shortcut.status()),
   validate: (accelerator, workspaceId) =>
     unwrap(api.shortcut.validate(accelerator, workspaceId))
@@ -153,6 +154,13 @@ export const petApi = {
   dragStart: (instanceId) => api.pet.dragStart(instanceId),
   dragMove: (instanceId) => api.pet.dragMove(instanceId),
   dragEnd: (instanceId) => api.pet.dragEnd(instanceId),
+  bubbleDragStart: (instanceId) => api.pet.bubbleDragStart(instanceId),
+  bubbleDragMove: (instanceId) => api.pet.bubbleDragMove(instanceId),
+  bubbleDragEnd: (instanceId) => api.pet.bubbleDragEnd(instanceId),
+  bubbleNudge: (delta, instanceId) => api.pet.bubbleNudge(instanceId, delta),
+  resetBubblePosition: (instanceId) => unwrap(api.pet.resetBubblePosition(instanceId)),
+  toggleVisibility: () => unwrap(api.pet.toggleVisibility()),
+  setVisibilityShortcut: (accelerator) => unwrap(api.pet.setVisibilityShortcut(accelerator)),
   setMousePassthrough: (passthrough, instanceId) => api.pet.setMousePassthrough(passthrough, instanceId),
   savePosition: (instanceId) => api.pet.savePosition(instanceId),
   performAction: (action, instanceId) => api.pet.performAction(action, instanceId),
@@ -214,7 +222,16 @@ export const aiApi = {
   saveConfig: (config, petModelId) => unwrap(api.ai.saveConfig(config, petModelId)),
   detectModel: (petModelId) => unwrap(api.ai.detectModel(petModelId)),
   listModels: (request) => unwrap(api.ai.listModels(request)),
-  chat: (request) => unwrap(api.ai.chat(request)),
+  chat: async (request) => {
+    const result = await api.ai.chat(request)
+    if (result?.error) {
+      const error = new Error(result.error)
+      for (const key of ['cancelled', 'conversationId', 'retryMessageId', 'hasToolCalls', 'retryable']) error[key] = result[key]
+      throw error
+    }
+    return result
+  },
+  cancelChat: async (requestId) => unwrap(api.ai.cancelChat(requestId)),
   captureScreen: () => unwrap(api.ai.captureScreen()),
   getConversation: (id, petModelId) => unwrap(api.ai.getConversation(id, petModelId)),
   listConversations: (petModelId) => unwrap(api.ai.listConversations(petModelId)),

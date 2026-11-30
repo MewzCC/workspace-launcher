@@ -6,7 +6,6 @@ import { useT } from '../hooks/useT'
 import { useStore } from '../store/useStore'
 import GlowButton from './ui/GlowButton'
 import ResizableTable from './ui/ResizableTable'
-import ShortcutInput from './ShortcutInput'
 import './PetStudyPanel.css'
 
 const MODES = [
@@ -23,7 +22,7 @@ const LANGUAGES = [
 const PAGE_SIZE = 25
 const COLUMN_STORAGE_KEY = 'launchpad:pet-study:columns:v1'
 
-export default function PetStudyPanel({ instanceId }) {
+export default function PetStudyPanel({ instanceId, onOpenShortcuts }) {
   const t = useT()
   const tableRef = useRef(null)
   const scrollRef = useRef(null)
@@ -36,10 +35,6 @@ export default function PetStudyPanel({ instanceId }) {
   const [adding, setAdding] = useState(false)
   const [topic, setTopic] = useState(t('petStudy.defaultTopic'))
   const [generating, setGenerating] = useState(false)
-  const [shortcutDraft, setShortcutDraft] = useState('')
-  const [shortcutValidation, setShortcutValidation] = useState({ status: 'idle', message: '' })
-  const [modeShortcutDraft, setModeShortcutDraft] = useState('')
-  const [modeShortcutValidation, setModeShortcutValidation] = useState({ status: 'idle', message: '' })
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [page, setPage] = useState(1)
@@ -56,8 +51,6 @@ export default function PetStudyPanel({ instanceId }) {
 
   const load = () => petApi.studyGet(instanceId).then((next) => {
     setData(next)
-    setShortcutDraft(next.settings?.quickAddShortcut || '')
-    setModeShortcutDraft(next.settings?.modeSwitchShortcut || '')
     setLibraryVersion((value) => value + 1)
   }).catch((error) => notify.error(error.message))
 
@@ -139,33 +132,6 @@ export default function PetStudyPanel({ instanceId }) {
     } catch (error) { notify.error(error.message) } finally { setGenerating(false) }
   }
 
-  const saveShortcut = async (kind, accelerator, setDraft, setValidation) => {
-    const setting = kind === 'modeSwitch' ? 'modeSwitchShortcut' : 'quickAddShortcut'
-    setDraft(accelerator)
-    if (!accelerator) {
-      setValidation({ status: 'idle', message: '' })
-      await update({ [setting]: '' })
-      return
-    }
-    setValidation({ status: 'checking', message: t('petStudy.shortcutChecking') })
-    try {
-      const result = await petApi.studyValidateShortcut(accelerator, instanceId, kind)
-      if (!result.valid) {
-        const message = result.reason === 'duplicate'
-          ? t('petStudy.shortcutDuplicate', { name: result.workspaceName })
-          : result.reason === 'study-conflict' ? t('petStudy.shortcutStudyConflict')
-            : result.reason === 'occupied' ? t('petStudy.shortcutOccupied') : t('petStudy.shortcutInvalid')
-        setValidation({ status: 'error', message })
-        return
-      }
-      await update({ [setting]: accelerator })
-      setValidation({ status: 'valid', message: t('petStudy.shortcutSaved') })
-    } catch (error) { setValidation({ status: 'error', message: error.message }) }
-  }
-
-  const changeShortcut = (accelerator) => saveShortcut('quickAdd', accelerator, setShortcutDraft, setShortcutValidation)
-  const changeModeShortcut = (accelerator) => saveShortcut('modeSwitch', accelerator, setModeShortcutDraft, setModeShortcutValidation)
-
   const stateLabel = (item) => {
     if (item.state === 'new') return t('petStudy.stateNew')
     if (item.state === 'mastered') return t('petStudy.stateMastered')
@@ -202,8 +168,7 @@ export default function PetStudyPanel({ instanceId }) {
         <div className="pet-study-fields">
           <label>{t('petStudy.targetLanguage')}<select value={data.settings.language} onChange={(event) => update({ language: event.target.value })}>{LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
           <label>{t('petStudy.interval')}<input type="number" min="5" max="600" value={data.settings.intervalSeconds} onChange={(event) => update({ intervalSeconds: Number(event.target.value) })} /><span>{t('petStudy.seconds')}</span></label>
-          <div className="pet-study-shortcut"><strong>{t('petStudy.shortcut')}</strong><ShortcutInput value={shortcutDraft} onChange={changeShortcut} validationStatus={shortcutValidation.status} validationMessage={shortcutValidation.message} ariaLabel={t('petStudy.shortcut')} placeholder={t('petStudy.shortcutPlaceholder')} recordingMessage={t('petStudy.shortcutRecording')} hint={t('petStudy.shortcutHint')} /></div>
-          <div className="pet-study-shortcut"><strong>{t('petStudy.modeSwitchShortcut')}</strong><ShortcutInput value={modeShortcutDraft} onChange={changeModeShortcut} validationStatus={modeShortcutValidation.status} validationMessage={modeShortcutValidation.message} ariaLabel={t('petStudy.modeSwitchShortcut')} placeholder={t('petStudy.shortcutPlaceholder')} recordingMessage={t('petStudy.shortcutRecording')} hint={t('petStudy.modeSwitchHint')} /></div>
+          <GlowButton variant="ghost" size="sm" onClick={onOpenShortcuts}>{t('shortcutSettings.manage')}</GlowButton>
         </div>
         <div className="pet-study-stats"><span><b>{data.stats.total}</b>{t('petStudy.statTerms')}</span><span><b>{data.stats.due}</b>{t('petStudy.statDue')}</span><span><b>{data.stats.reviewedToday}</b>{t('petStudy.statToday')}</span><span><b>{data.stats.learning}</b>{t('petStudy.statMemory')}</span></div>
       </section>

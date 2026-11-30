@@ -256,12 +256,15 @@ defineRoutes([...defMap.values()])
 const acceptedPayloads = {
   'workspace:create': [{ name: '开发', description: '', icon: '🚀', shortcut: 'Ctrl+Alt+D', software: [{ software_id: 1, launch_order: 1, delay_ms: 0 }, { software_id: 2 }] }],
   'workspace:update': [3, { name: 'x', software: [] }],
+  'shortcut:update': [3, 'Ctrl+Alt+Y'],
   'workspace:launch': [3, { restartRunning: true }],
   'workspace:launch#2': [3, {}],
   'workspace:close': [3],
   'shortcut:validate': ['Ctrl+Alt+D', null],
   'ai:saveConfig': [{ provider: 'deepseek', apiFormat: 'chat-completions', model: 'deepseek-chat', apiKey: 'sk-xxx' }],
   'ai:chat': [{ conversationId: 3, content: '你好' }],
+  'ai:chat#retry': [{ conversationId: 3, content: '你好', requestId: 'request-1', retryMessageId: 4 }],
+  'ai:chat:cancel': ['request-1'],
   'ai:conversation:create': ['新会话'],
   'ai:conversation:get': [],
   'ai:memory:list': [{ includeArchived: false, limit: 50 }],
@@ -300,6 +303,13 @@ const acceptedPayloads = {
   'pet:dragStart': ['builtin-launchbot'],
   'pet:dragMove': ['builtin-launchbot'],
   'pet:dragEnd': ['builtin-launchbot'],
+  'pet:bubbleDragStart': ['builtin-launchbot'],
+  'pet:bubbleDragMove': ['builtin-launchbot'],
+  'pet:bubbleDragEnd': ['builtin-launchbot'],
+  'pet:bubbleNudge': ['builtin-launchbot', { x: 30, y: 0 }],
+  'pet:resetBubblePosition': ['builtin-launchbot'],
+  'pet:toggleVisibility': [],
+  'pet:setVisibilityShortcut': ['Ctrl+Alt+P'],
   'pet:performAction': [{ state: 'wave', bubble: '嗨', duration: 1800 }],
   'pet:showBubble': ['你好呀', 4000],
   'pet:bubbleSize': [{ width: 220, height: 64 }],
@@ -334,6 +344,8 @@ for (const [name, args] of Object.entries(acceptedPayloads)) {
 
 // 攻击负载：应全部被拒绝
 const attackPayloads = {
+  'ai:chat:cancel#请求标识超长': ['x'.repeat(101)],
+  'ai:chat#重试消息ID非法': [{ content: 'fixture', retryMessageId: 0 }],
   'workspace:create#原型污染': [{ name: 'x', __proto__: { pollute: 1 } }],
   'workspace:create#未知键剥离': [{ name: 'x', hackSettings: 'y', software: [{ software_id: 1, __proto__: {} }] }],
   'workspace:create#名称为空': [{ name: '' }],

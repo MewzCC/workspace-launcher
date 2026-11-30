@@ -15,6 +15,8 @@ function useShortcutValidation(value, workspaceId = null) {
       return tRef.current('workspaces.shortcutConflict', { name: validation.workspaceName || '' })
     }
     if (validation?.reason === 'occupied') return tRef.current('workspaces.shortcutOccupied')
+    if (validation?.reason === 'pet-conflict') return tRef.current('petCenter.visibilityShortcutConflict')
+    if (validation?.reason === 'study-conflict') return tRef.current('petStudy.shortcutStudyConflict')
     if (validation?.reason === 'invalid') return tRef.current('workspaces.shortcutInvalid')
     return tRef.current('workspaces.shortcutCheckFailed')
   }, [])

@@ -128,7 +128,22 @@ export default {
     darkMode: 'ダークモード',
     version: 'バージョン'
   },
+  shortcutSettings: {
+    loading: 'ショートカットを読み込み中…',
+    recordHint: 'クリックしてキーを押すと保存。Esc で録画を終了、空にすると無効になります。',
+    title: 'ショートカット設定', description: 'グローバルキーをまとめて管理します。欄をクリックしてキーを押すと保存、空にすると無効になります。重複時は以前の設定を保持します。',
+    global: 'デスクトップ表示', study: '学習とモード切替', pet: '対象ペット', studyScope: '学習キーはペットごとに保存され、有効なデスクトップ学習インスタンスで使用されます。',
+    workspaces: 'ワークスペース起動', noWorkspaces: 'ワークスペースを作成すると、ここで起動キーを設定できます。', launchWorkspace: 'このワークスペースを起動',
+    saved: 'キーを保存しました', cleared: 'キーを無効にしました', manage: 'ショートカット設定へ', workspaceHint: 'ペット設定 → ショートカット設定で管理します。先にワークスペースを保存してください。'
+  },
   petCenter: {
+    visibilityShortcut: 'ペットと会話の表示切替キー', visibilityShortcutDesc: '共通のグローバルキーでペット、入力欄、返信をまとめて表示・非表示にします。ペットが無効の場合は会話だけを表示します。',
+    visibilityShortcutHint: '初期値：Ctrl + Alt + P。非表示でも下書きと返信を保持します。空にすると無効になります。', visibilityShortcutSaved: 'ショートカットを登録しました', visibilityShortcutCleared: '表示切替キーを無効にしました',
+    visibilityShortcutUnavailable: 'キーを登録できません。別の組み合わせを選んでください。', visibilityShortcutConflict: 'このキーはペットと会話の表示切替に使われています', toggleDesktopDialogs: '表示 / 非表示',
+    moveBubble: '吹き出しを移動', moveBubbleHint: 'ドラッグで移動。矢印キーで微調整、Shift で加速', resetBubblePosition: '吹き出しの追従位置に戻す',
+    stopGeneration: '生成を停止', stopping: '停止中…', chatStopped: '生成を停止しました', retryMessage: '前のメッセージを再試行', retry: '再試行',
+    chatInterrupted: '返信が中断されました',
+    retryToolWarning: '前の試行にはツール操作が含まれ、一部は実行済みの可能性があります。再試行すると操作が繰り返される可能性があります。続行しますか？',
     desktopEnabled: 'デスクトップの相棒を有効にする', desktopEnabledDesc: 'この相棒のデスクトップウィンドウを有効にします。オフにするとペット、チャット、吹き出しを閉じます。',
     dialogOnly: 'チャットのみ表示', dialogOnlyDesc: 'ペットの姿を隠し、入力欄と吹き出しを残します。ハンドルをドラッグするか、フォーカスして矢印キーで移動できます。',
     openDesktopChat: 'デスクトップチャットを開く', moveDesktopChat: 'チャットを移動（矢印キー、Shift で加速）',
@@ -200,7 +215,7 @@ export default {
   petStudy: {
     backToTop: '先頭に戻る',
     loading: '学習エンジンを読み込み中…', title: 'ペット学習モード', modeCompanion: 'ペットモード', modeCompanionDesc: '通常のクリック会話を保持します', modeStudy: '単語学習', modeStudyDesc: '吹き出しでカードを表示し、クリックで記憶済みにします', modeStealth: 'ステルス学習', modeStealthDesc: '低干渉の表示とショートカット追加',
-    targetLanguage: '対象言語', interval: '表示間隔', seconds: '秒', shortcut: 'クイック操作キー', modeSwitchShortcut: 'モード切替キー', shortcutChecking: 'キーを確認中…', shortcutDuplicate: 'ワークスペース「{name}」で使用中です', shortcutStudyConflict: 'もう一方の学習キーと重複しています', shortcutOccupied: '他のプログラムが使用中です', shortcutInvalid: '無効なキーです', shortcutSaved: 'キーを保存しました', shortcutPlaceholder: 'クリックしてキーを押す', shortcutRecording: '新しいキーを押す。Esc で取消', shortcutHint: 'ステルス学習では追加画面を開閉し、単語学習では現在の語を習得済みにします', modeSwitchHint: 'ペット・単語学習・ステルス学習を順番に切り替えます',
+    targetLanguage: '対象言語', interval: '表示間隔', seconds: '秒', shortcut: 'クイック操作キー', modeSwitchShortcut: 'モード切替キー', shortcutChecking: 'キーを確認中…', shortcutDuplicate: 'ワークスペース「{name}」で使用中です', shortcutStudyConflict: '学習またはペット表示切替キーと重複しています', shortcutOccupied: '他のプログラムが使用中です', shortcutInvalid: '無効なキーです', shortcutSaved: 'キーを保存しました', shortcutPlaceholder: 'クリックしてキーを押す', shortcutRecording: '新しいキーを押す。Esc で取消', shortcutHint: 'ステルス学習では追加画面を開閉し、単語学習では現在の語を習得済みにします', modeSwitchHint: 'ペット・単語学習・ステルス学習を順番に切り替えます',
     statTerms: '語', statDue: '復習待ち', statToday: '今日', statMemory: '長期記憶', addTitle: '追加と AI 生成', termPlaceholder: '単語またはフレーズを入力', adding: 'AI 補完中…', addWithAi: 'AI 補完で追加', defaultTopic: '日常の高頻度語彙', topicPlaceholder: 'AI 生成テーマ（例：ビジネス英語）', generating: '生成中…', generate: '12 件生成', aiHint: '設定済みの AI モデルで選択言語の内容を生成します。', addedNotice: '項目を復習キューに追加しました', generatedNotice: '{language} のカードを {count} 件作成しました',
     libraryTitle: '現在の単語庫', searchPlaceholder: '{language} の語句または中国語の意味を検索', searchAria: '選択言語の単語庫を検索', searching: '検索中…', results: '{count} 件', resetColumns: '列幅をリセット', colTerm: '語句', colPronunciation: '発音', colMeaning: '中国語の意味', colState: '状態', colReview: '復習', colActions: '操作', resizeColumn: '「{column}」の列幅を調整', tableCaption: '{language} 学習単語庫', meaningMissing: '意味は未登録', stateNew: '新規', stateDue: '復習待ち', stateLearning: '学習中', stateMastered: '習得済み',
     ratingAgainShort: '忘', ratingAgain: 'もう一度', ratingHardShort: '難', ratingHard: '難しい', ratingGoodShort: '良', ratingGood: '習得済みにして復習対象から外す', ratingEasyShort: '易', ratingEasy: '簡単', deleteItem: '「{term}」を削除', emptyLibrary: 'この言語の項目はまだありません。', noResults: '一致する語句または中国語の意味がありません。', pagination: '単語庫のページ', previousPage: '前のページ', nextPage: '次のページ', pageStatus: '{page} / {pages} ページ'

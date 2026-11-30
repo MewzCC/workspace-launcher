@@ -1,6 +1,8 @@
 const { globalShortcut, BrowserWindow } = require('electron')
 const { settingsDao, petStudyDao, workspaceDao } = require('../db/index.cjs')
 const aiService = require('./aiService.cjs')
+const shortcutId = require('./shortcutIdentity.cjs')
+const { t } = require('../i18n.cjs')
 
 const MODES = ['companion', 'study', 'stealth-study']
 const DEFAULTS = {
@@ -16,7 +18,7 @@ const timers = new Map()
 const recent = new Map()
 const current = new Map()
 let callbacks = {}
-const registeredShortcuts = { quickAdd: '', modeSwitch: '' }
+const registeredShortcuts = { quickAdd: '', modeSwitch: '', visibility: '' }
 
 function profileId(value) {
   return String(value || callbacks.getSelectedPetId?.() || 'builtin-launchbot')
@@ -64,13 +66,24 @@ function updateSettings(id, patch = {}) {
   }
   if (patch.quickAddShortcut != null) next.quickAddShortcut = String(patch.quickAddShortcut || '').trim().slice(0, 80)
   if (patch.modeSwitchShortcut != null) next.modeSwitchShortcut = String(patch.modeSwitchShortcut || '').trim().slice(0, 80)
+  const shortcutPatch = patch.quickAddShortcut != null || patch.modeSwitchShortcut != null
+  if (shortcutPatch) {
+    const keys = [next.quickAddShortcut, next.modeSwitchShortcut].filter(Boolean).map(shortcutId)
+    if (new Set(keys).size !== keys.length || keys.includes(shortcutId(settingsDao.get('petVisibilityShortcut')))) throw new Error(t('pet.visibilityShortcutStudyConflict'))
+    const duplicate = workspaceDao.list().find(workspace => keys.includes(shortcutId(workspace.shortcut)))
+    if (duplicate) throw new Error(t('errors.shortcutDuplicate', { name: duplicate.name }))
+  }
   if (patch.autoSeedEnglish != null) next.autoSeedEnglish = Boolean(patch.autoSeedEnglish)
   settingsDao.set('petStudySettings', { ...allSettings(), [key]: next })
   if (next.autoSeedEnglish && next.language === 'en' && petStudyDao.stats(key).total === 0) {
     petStudyDao.seedEnglish(key)
   }
+  const failures = syncShortcut(shortcutPatch && shortcutTarget() === key)
+  if (shortcutPatch && shortcutTarget() === key && failures.length) {
+    settingsDao.set('petStudySettings', { ...allSettings(), [key]: currentSettings })
+    throw new Error(t('errors.shortcutOccupied'))
+  }
   reschedule(key)
-  syncShortcut()
   return emit(key)
 }
 
@@ -259,16 +272,17 @@ function openQuickAdd(id) {
 function validateShortcut(id, accelerator, kind = 'quickAdd') {
   const accel = String(accelerator || '').trim()
   if (!accel) return { valid: true }
-  const normalized = accel.toLowerCase()
+  const normalized = shortcutId(accel)
+  if (normalized === shortcutId(settingsDao.get('petVisibilityShortcut'))) return { valid: false, reason: 'study-conflict' }
   const shortcutKind = kind === 'modeSwitch' ? 'modeSwitch' : 'quickAdd'
   const otherKind = shortcutKind === 'quickAdd' ? 'modeSwitch' : 'quickAdd'
   const settings = getSettings(id)
-  if (String(settings[`${otherKind}Shortcut`] || '').trim().toLowerCase() === normalized) {
+  if (shortcutId(settings[`${otherKind}Shortcut`]) === normalized) {
     return { valid: false, reason: 'study-conflict' }
   }
-  if (registeredShortcuts[shortcutKind]?.toLowerCase() === normalized) return { valid: true }
+  if (shortcutId(registeredShortcuts[shortcutKind]) === normalized) return { valid: true }
   const duplicate = workspaceDao.list().find((workspace) =>
-    String(workspace.shortcut || '').trim().toLowerCase() === normalized
+    shortcutId(workspace.shortcut) === normalized
   )
   if (duplicate) return { valid: false, reason: 'duplicate', workspaceName: duplicate.name }
   try {
@@ -281,27 +295,98 @@ function validateShortcut(id, accelerator, kind = 'quickAdd') {
   }
 }
 
-function syncShortcut() {
-  for (const kind of Object.keys(registeredShortcuts)) {
-    if (registeredShortcuts[kind]) globalShortcut.unregister(registeredShortcuts[kind])
-    registeredShortcuts[kind] = ''
+function getVisibilityShortcut() {
+  const accelerator = String(settingsDao.get('petVisibilityShortcut') || '')
+  return { accelerator, registered: Boolean(accelerator && shortcutId(registeredShortcuts.visibility) === shortcutId(accelerator) && globalShortcut.isRegistered(registeredShortcuts.visibility)) }
+}
+
+function usesShortcut(accelerator) {
+  const id = shortcutId(accelerator)
+  if (!id) return false
+  const ids = new Set([profileId(), ...(callbacks.getActivePetIds?.() || []), ...Object.keys(allSettings())])
+  return [...ids].some(key => {
+    const settings = getSettings(key)
+    return [settings.quickAddShortcut, settings.modeSwitchShortcut].some(value => shortcutId(value) === id)
+  })
+}
+
+function visibilityConflict(accel) {
+  const normalized = shortcutId(accel)
+  if (!accel) return null
+  if (workspaceDao.list().some(item => shortcutId(item.shortcut) === normalized)) return 'pet.visibilityShortcutWorkspaceConflict'
+  if (usesShortcut(accel)) return 'pet.visibilityShortcutStudyConflict'
+  return null
+}
+
+function registerVisibility(accel) {
+  const conflict = visibilityConflict(accel)
+  if (conflict) throw new Error(t(conflict))
+  if (accel && shortcutId(registeredShortcuts.visibility) === shortcutId(accel) && globalShortcut.isRegistered(registeredShortcuts.visibility)) return
+  if (accel) {
+    let registered
+    try { registered = globalShortcut.register(accel, () => callbacks.toggleVisibility?.()) }
+    catch (_) { throw new Error(t('pet.visibilityShortcutInvalid')) }
+    if (!registered) throw new Error(t('pet.visibilityShortcutOccupied'))
   }
+  // Keep the old working binding until its replacement has actually registered.
+  if (registeredShortcuts.visibility) globalShortcut.unregister(registeredShortcuts.visibility)
+  registeredShortcuts.visibility = accel
+}
+
+function setVisibilityShortcut(value) {
+  const accelerator = String(value || '').trim()
+  registerVisibility(accelerator)
+  settingsDao.set('petVisibilityShortcut', accelerator)
+  return getVisibilityShortcut()
+}
+
+function shortcutTarget() {
   const ids = callbacks.getActivePetIds?.() || []
-  const target = ids.find((id) => getSettings(id).mode !== 'companion') || ids[0]
+  return ids.find((id) => getSettings(id).mode !== 'companion') || ids[0]
+}
+
+function dispatchStudyShortcut(accel) {
+  const target = shortcutTarget()
   if (!target) return
   const settings = getSettings(target)
+  if (shortcutId(settings.quickAddShortcut) === shortcutId(accel)) triggerQuickAction(target)
+  else if (shortcutId(settings.modeSwitchShortcut) === shortcutId(accel)) setImmediate(() => switchMode(target))
+}
+
+function syncShortcut(atomic = false) {
+  try { registerVisibility(String(settingsDao.get('petVisibilityShortcut') || '')) }
+  catch (error) { console.warn('[pet] visibility shortcut:', error.message) }
+  const target = shortcutTarget()
+  const settings = target ? getSettings(target) : {}
   const entries = [
-    ['quickAdd', settings.quickAddShortcut, () => triggerQuickAction(target)],
-    ['modeSwitch', settings.modeSwitchShortcut, () => setImmediate(() => switchMode(target))],
+    ['quickAdd', settings.quickAddShortcut || ''],
+    ['modeSwitch', settings.modeSwitchShortcut || ''],
   ]
-  for (const [kind, accel, action] of entries) {
-    if (!accel || (kind === 'modeSwitch' && String(settings.quickAddShortcut || '').toLowerCase() === String(accel).toLowerCase())) continue
+  const owned = new Map(['quickAdd', 'modeSwitch'].map(kind => [shortcutId(registeredShortcuts[kind]), registeredShortcuts[kind]]).filter(([id]) => id))
+  const pending = []
+  const failures = []
+  for (const [kind, accel] of entries) {
+    if (!accel || (owned.has(shortcutId(accel)) && globalShortcut.isRegistered(owned.get(shortcutId(accel))))) continue
     try {
-      if (globalShortcut.register(accel, action)) registeredShortcuts[kind] = accel
+      if (shortcutId(accel) === shortcutId(settingsDao.get('petVisibilityShortcut')) || !globalShortcut.register(accel, () => dispatchStudyShortcut(accel))) failures.push(kind)
+      else pending.push(accel)
     } catch (error) {
+      failures.push(kind)
       console.warn(`[pet-study] ${kind} 快捷键注册失败:`, error.message)
     }
   }
+  if (atomic && failures.length) {
+    for (const accel of pending) globalShortcut.unregister(accel)
+    return failures
+  }
+  // Callbacks dispatch by accelerator, so two pets can swap the roles of owned keys.
+  for (const [kind, accel] of entries) {
+    if (failures.includes(kind)) continue
+    registeredShortcuts[kind] = accel
+  }
+  const retained = new Set(['quickAdd', 'modeSwitch'].map(kind => shortcutId(registeredShortcuts[kind])))
+  for (const [id, accel] of owned) if (!retained.has(id)) globalShortcut.unregister(accel)
+  return failures
 }
 
 function init(nextCallbacks) {
@@ -341,4 +426,7 @@ module.exports = {
   stats: (id, language) => petStudyDao.stats(profileId(id), language || getSettings(id).language),
   reschedule,
   syncShortcut,
+  getVisibilityShortcut,
+  setVisibilityShortcut,
+  usesShortcut,
 }

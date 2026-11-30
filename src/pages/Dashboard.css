@@ -9,18 +9,51 @@
   align-items: center;
 }
 
-/* 问候主标题：渐变文字（适配明暗主题） */
+/* 问候文字：高光从左向右扫过，颜色随明暗主题调整。 */
 .greeting-title {
+  --greeting-base: var(--brand-foreground);
   font-size: 32px;
   font-weight: 700;
-  background: linear-gradient(
-    135deg,
-    var(--brand-foreground),
-    var(--brand-muted-foreground)
+}
+
+.greeting-subtitle {
+  --greeting-base: var(--brand-muted-foreground);
+}
+
+.greeting-title,
+.greeting-subtitle {
+  width: fit-content;
+  background-image: linear-gradient(
+    110deg,
+    var(--greeting-base) 35%,
+    color-mix(in srgb, var(--brand-primary-400) 55%, var(--brand-foreground)) 44%,
+    color-mix(in srgb, var(--brand-secondary) 45%, var(--brand-foreground)) 50%,
+    color-mix(in srgb, var(--brand-primary-400) 55%, var(--brand-foreground)) 56%,
+    var(--greeting-base) 65%
   );
+  background-size: 300% 100%;
+  background-position: 100% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  animation: greeting-shimmer 5s ease-in-out infinite;
+}
+
+@keyframes greeting-shimmer {
+  0% { background-position: 100% 50%; }
+  70%, 100% { background-position: 0% 50%; }
+}
+
+.layout--motion-off .greeting-title,
+.layout--motion-off .greeting-subtitle {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .greeting-title,
+  .greeting-subtitle {
+    animation: none;
+  }
 }
 
 /* 实时时钟：等宽数字 + 玻璃胶囊 */

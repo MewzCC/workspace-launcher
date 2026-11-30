@@ -10,6 +10,7 @@ const DEFAULTS = {
   updateMode: 'background',
   skippedVersion: '',
   petEnabled: true,
+  petVisibilityShortcut: 'CommandOrControl+Alt+P',
   petPosition: null,
   petModelId: 'builtin-launchbot',
   petModelsDirectory: '',

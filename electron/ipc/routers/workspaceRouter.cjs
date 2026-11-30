@@ -28,6 +28,7 @@ const workspaceDataSchema = obj({
 
 // 快捷键校验失败 → 与旧行为一致：抛出带 i18n 文案的错误
 function shortcutError(validation) {
+  if (['pet-conflict', 'study-conflict'].includes(validation.reason)) return new Error(t('pet.visibilityShortcutStudyConflict'))
   const key = validation.reason === 'duplicate'
     ? 'errors.shortcutDuplicate'
     : validation.reason === 'occupied'
@@ -64,9 +65,12 @@ const workspaceRoutes = [
     channel: 'workspace:update',
     schema: [id(), workspaceDataSchema],
     handler: (_e, workspaceId, data) => {
-      const validation = shortcutService.validateShortcut(data?.shortcut, workspaceId)
-      if (!validation.valid) throw shortcutError(validation)
       const previousShortcut = workspaceDao.get(workspaceId)?.shortcut || ''
+      if (data.shortcut === undefined) data = { ...data, shortcut: previousShortcut }
+      else {
+        const validation = shortcutService.validateShortcut(data.shortcut, workspaceId)
+        if (!validation.valid) throw shortcutError(validation)
+      }
       const result = workspaceDao.update(workspaceId, data)
       trayService.refreshTrayMenu()
       const failure = shortcutService.syncShortcuts().find((item) => item.workspaceId === workspaceId)
@@ -123,6 +127,11 @@ const workspaceRoutes = [
     }
   },
   { channel: 'shortcut:status', schema: [], handler: () => shortcutService.getStatus() },
+  { channel: 'shortcut:update', schema: [id(), str({ max: 64 })], handler: (_e, workspaceId, accelerator) => {
+    const result = shortcutService.updateShortcut(workspaceId, accelerator)
+    trayService.refreshTrayMenu()
+    return result
+  } },
   {
     channel: 'shortcut:validate',
     schema: [optional(str({ max: 64 })), optional(id())],

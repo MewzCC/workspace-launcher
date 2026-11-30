@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
     close: (id) => ipcRenderer.invoke('workspace:close', id)
   },
   shortcut: {
+    update: (workspaceId, accelerator) => ipcRenderer.invoke('shortcut:update', workspaceId, accelerator),
     status: () => ipcRenderer.invoke('shortcut:status'),
     validate: (accelerator, workspaceId) =>
       ipcRenderer.invoke('shortcut:validate', accelerator, workspaceId)
@@ -131,6 +132,13 @@ contextBridge.exposeInMainWorld('api', {
     dragStart: (instanceId) => ipcRenderer.send('pet:dragStart', instanceId),
     dragMove: (instanceId) => ipcRenderer.send('pet:dragMove', instanceId),
     dragEnd: (instanceId) => ipcRenderer.send('pet:dragEnd', instanceId),
+    bubbleDragStart: (instanceId) => ipcRenderer.send('pet:bubbleDragStart', instanceId),
+    bubbleDragMove: (instanceId) => ipcRenderer.send('pet:bubbleDragMove', instanceId),
+    bubbleDragEnd: (instanceId) => ipcRenderer.send('pet:bubbleDragEnd', instanceId),
+    bubbleNudge: (instanceId, delta) => ipcRenderer.send('pet:bubbleNudge', instanceId, delta),
+    resetBubblePosition: (instanceId) => ipcRenderer.invoke('pet:resetBubblePosition', instanceId),
+    toggleVisibility: () => ipcRenderer.invoke('pet:toggleVisibility'),
+    setVisibilityShortcut: (accelerator) => ipcRenderer.invoke('pet:setVisibilityShortcut', accelerator),
     setMousePassthrough: (passthrough, instanceId) => ipcRenderer.send('pet:setMousePassthrough', instanceId, passthrough),
     savePosition: (instanceId) => ipcRenderer.send('pet:savePosition', instanceId),
     performAction: (action, instanceId) => ipcRenderer.send('pet:performAction', instanceId, action),
@@ -220,6 +228,7 @@ contextBridge.exposeInMainWorld('api', {
     detectModel: (petModelId) => ipcRenderer.invoke('ai:detectModel', petModelId),
     listModels: (request) => ipcRenderer.invoke('ai:listModels', request),
     chat: (request) => ipcRenderer.invoke('ai:chat', request),
+    cancelChat: (requestId) => ipcRenderer.invoke('ai:chat:cancel', requestId),
     captureScreen: () => ipcRenderer.invoke('ai:captureScreen'),
     getConversation: (id, petModelId) => ipcRenderer.invoke('ai:conversation:get', id, petModelId),
     listConversations: (petModelId) => ipcRenderer.invoke('ai:conversation:list', petModelId),

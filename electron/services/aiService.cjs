@@ -10,6 +10,7 @@ const perfMonitor = require('./perfMonitor.cjs')
 const { t } = require('../i18n.cjs')
 
 const maintenanceChains = new Map()
+const chattingConversations = new Set()
 let projectDocsCache = null
 
 // 读取项目发布历史（release-history.json 随应用打包在 resources），
@@ -383,7 +384,8 @@ function findWorkspace(nameOrId) {
   ) || null
 }
 
-async function executeTool(name, args) {
+async function executeTool(name, args, signal) {
+  signal?.throwIfAborted()
   switch (name) {
     case 'list_workspaces': {
       const workspaces = listWorkspaceSummaries()
@@ -523,7 +525,7 @@ async function executeTool(name, args) {
         execFile(
           'powershell.exe',
           ['-NoProfile', '-NonInteractive', '-Command', command],
-          { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 },
+          { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024, signal },
           (error, stdout, stderr) => {
             if (error && error.killed) {
               resolve(t('pet.toolShellTimeout'))
@@ -711,11 +713,12 @@ async function requestModel(instructions, input, timeout = 45000, options = {}) 
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeout)
+    signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout)
   })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(payload?.error?.message || t('pet.requestFailed', { status: response.status }))
   const text = apiFormat === 'responses' ? extractText(payload) : extractChatText(payload)
+  options.signal?.throwIfAborted()
   const rawToolCalls = apiFormat === 'responses'
     ? (payload?.output || []).filter((item) => item?.type === 'function_call')
     : ((payload?.choices?.[0]?.message?.tool_calls) || [])
@@ -737,32 +740,34 @@ async function readSseEvents(response, onEvent) {
   const decoder = new TextDecoder()
   let buffer = ''
   let eventName = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let index
-    while ((index = buffer.indexOf('\n')) >= 0) {
-      let line = buffer.slice(0, index)
-      buffer = buffer.slice(index + 1)
-      if (line.endsWith('\r')) line = line.slice(0, -1)
-      const trimmed = line.trim()
-      if (!trimmed) { eventName = ''; continue }
-      if (trimmed.startsWith('event:')) {
-        eventName = trimmed.slice(6).trim()
-        continue
-      }
-      if (!trimmed.startsWith('data:')) continue
-      const raw = trimmed.slice(5).trim()
-      if (!raw) continue
-      try {
-        const payload = raw === '[DONE]' ? null : JSON.parse(raw)
-        onEvent(eventName || 'message', payload)
-      } catch (_) {
-        // 忽略流中损坏的行
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let index
+      while ((index = buffer.indexOf('\n')) >= 0) {
+        let line = buffer.slice(0, index)
+        buffer = buffer.slice(index + 1)
+        if (line.endsWith('\r')) line = line.slice(0, -1)
+        const trimmed = line.trim()
+        if (!trimmed) { eventName = ''; continue }
+        if (trimmed.startsWith('event:')) {
+          eventName = trimmed.slice(6).trim()
+          continue
+        }
+        if (!trimmed.startsWith('data:')) continue
+        const raw = trimmed.slice(5).trim()
+        if (!raw) continue
+        try {
+          const payload = raw === '[DONE]' ? null : JSON.parse(raw)
+          onEvent(eventName || 'message', payload)
+        } catch (_) {
+          // 忽略流中损坏的行
+        }
       }
     }
-  }
+  } finally { reader.releaseLock() }
 }
 
 // 流式请求：逐段回调文本增量与工具调用，返回与 requestModel 相同结构
@@ -798,7 +803,7 @@ async function streamModel(instructions, input, timeout = 45000, options = {}) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeout)
+    signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout)
   })
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
@@ -875,6 +880,7 @@ async function streamModel(instructions, input, timeout = 45000, options = {}) {
       }
     }
   })
+  options.signal?.throwIfAborted()
   const rawToolCalls = apiFormat === 'responses'
     ? [...callAcc.values()]
     : [...chatAcc.values()].map((acc, idx) => ({ call_id: acc.call_id || `call_${idx}`, name: acc.name, arguments: acc.arguments || '{}' }))
@@ -893,6 +899,8 @@ async function runToolLoop(instructions, history, maxToolRounds = 5, emit = null
   const neutral = history.map((item) => ({ role: item.role, content: item.content }))
   const onDelta = emit?.onDelta
   const onTool = emit?.onTool
+  const signal = emit?.signal
+  signal?.throwIfAborted()
   const finishEarly = (text) => ({ text, toolLog })
   const maxModelCalls = Math.max(4, maxToolRounds * 2 + 1)
   let forcedToolPending = forcedTool
@@ -912,7 +920,7 @@ async function runToolLoop(instructions, history, maxToolRounds = 5, emit = null
     while (modelCalls < maxModelCalls && toolRounds < maxToolRounds) {
       const forcedThisCall = forcedToolPending
       forcedToolPending = null
-      const result = await streamModel(instructions, input, 90000, { tools: true, native: true, onDelta, forcedTool: forcedThisCall })
+      const result = await streamModel(instructions, input, 90000, { tools: true, native: true, onDelta, signal, forcedTool: forcedThisCall })
       modelCalls += 1
       if (result.toolCalls.length === 0) {
         if (shouldRetryWithoutTools(result, forcedThisCall)) {
@@ -927,21 +935,23 @@ async function runToolLoop(instructions, history, maxToolRounds = 5, emit = null
       }
       for (const call of result.toolCalls) {
         if (onTool) onTool({ name: call.name, args: call.args })
-        const output = await executeTool(call.name, call.args)
+        signal?.throwIfAborted()
+        const output = await executeTool(call.name, call.args, signal)
+        signal?.throwIfAborted()
         toolLog.push({ name: call.name, args: call.args, output: String(output).slice(0, 400) })
         input.push({ type: 'function_call_output', call_id: call.id, output: String(output) })
       }
     }
 
     // 工具预算耗尽时保留完整调用与结果，只关闭工具并要求给出结论，避免退回最初上下文重复规划。
-    const final = await streamModel(`${instructions}\n${t('pet.toolFinalAnswer')}`, input, 90000, { native: true, onDelta })
+    const final = await streamModel(`${instructions}\n${t('pet.toolFinalAnswer')}`, input, 90000, { native: true, onDelta, signal })
     return { text: final.text, toolLog }
   } else {
     const messages = [...neutral]
     while (modelCalls < maxModelCalls && toolRounds < maxToolRounds) {
       const forcedThisCall = forcedToolPending
       forcedToolPending = null
-      const result = await streamModel(instructions, messages, 90000, { tools: true, native: true, onDelta, forcedTool: forcedThisCall })
+      const result = await streamModel(instructions, messages, 90000, { tools: true, native: true, onDelta, signal, forcedTool: forcedThisCall })
       modelCalls += 1
       if (result.toolCalls.length === 0) {
         if (shouldRetryWithoutTools(result, forcedThisCall)) {
@@ -962,13 +972,15 @@ async function runToolLoop(instructions, history, maxToolRounds = 5, emit = null
       })
       for (const call of result.toolCalls) {
         if (onTool) onTool({ name: call.name, args: call.args })
-        const output = await executeTool(call.name, call.args)
+        signal?.throwIfAborted()
+        const output = await executeTool(call.name, call.args, signal)
+        signal?.throwIfAborted()
         toolLog.push({ name: call.name, args: call.args, output: String(output).slice(0, 400) })
         messages.push({ role: 'tool', tool_call_id: call.id, content: String(output) })
       }
     }
 
-    const final = await streamModel(`${instructions}\n${t('pet.toolFinalAnswer')}`, messages, 90000, { native: true, onDelta })
+    const final = await streamModel(`${instructions}\n${t('pet.toolFinalAnswer')}`, messages, 90000, { native: true, onDelta, signal })
     return { text: final.text, toolLog }
   }
 }
@@ -1034,38 +1046,62 @@ async function chat(request = {}, options = {}) {
   const conversation = request.conversationId
     ? conversationDao.setActive(request.conversationId, pet.modelId)
     : conversationDao.ensureActive(pet.modelId)
-  const userMessage = conversationDao.appendMessage(
-    conversation.id, 'user', messageText,
-    images.length ? { images } : null
-  )
-  if (!conversation.title) conversationDao.setTitle(conversation.id, titleFromMessage(messageText))
+  if (chattingConversations.has(conversation.id)) throw Object.assign(new Error(t('pet.chatBusy')), { retryable: false })
+  chattingConversations.add(conversation.id)
+  let userMessage
+  let hasToolCalls = false
+  try {
+    options.signal?.throwIfAborted()
+    if (request.retryMessageId) {
+      const pending = conversationDao.listMessages(conversation.id, 1)[0]
+      if (!pending || pending.id !== request.retryMessageId || pending.role !== 'user' ||
+          (content && pending.content !== messageText) || JSON.stringify(pending.metadata?.images || []) !== JSON.stringify(images)) {
+        throw Object.assign(new Error(t('pet.retryUnavailable')), { retryable: false })
+      }
+      userMessage = pending
+    } else {
+      userMessage = conversationDao.appendMessage(conversation.id, 'user', messageText, images.length ? { images } : null)
+    }
+    if (!conversation.title) conversationDao.setTitle(conversation.id, titleFromMessage(messageText))
 
-  const memoryMode = getMemoryMode(pet.modelId)
-  const memories = memoryMode === 'off' ? [] : memoryDao.search(messageText, 8, pet.modelId)
-  const apiFormat = settingsDao.get('aiApiFormat') || 'responses'
-  const recentRows = conversationDao.listMessages(conversation.id, 16)
-    .filter((item) => item.role === 'user' || item.role === 'assistant')
-  const { history: recent, imageCount } = buildChatHistory(recentRows, apiFormat)
-  const current = conversationDao.get(conversation.id)
-  const mode = petProfileService.CHAT_MODES.includes(pet.profile.mode) ? pet.profile.mode : 'concise'
-  const visionRule = imageCount > 0 ? `\n${t('pet.visionSystemRule', { count: imageCount })}` : ''
-  const instructions = `${t('pet.systemInstruction', { name: pet.profile.petName, personality: pet.profile.personality })}\n${t(`pet.modeInstruction_${mode}`)}\n${t('pet.responseLanguageRule')}${visionRule}${projectContext()}${summaryContext(current)}${memoryContext(memories)}`
-  // 最近消息与会话摘要已经包含完整上下文，让模型自主选择工具；
-  // 不按单句正则强制路由，确保“做啊/继续”等承接表达能继承真实会话意图。
-  const forcedTool = null
-  const { text, toolLog } = await runToolLoop(instructions, recent, 5, {
-    onDelta: options.onDelta,
-    onTool: options.onTool
-  }, forcedTool)
-  const assistantMessage = conversationDao.appendMessage(conversation.id, 'assistant', text)
-  scheduleMaintenance(conversation.id, userMessage, assistantMessage, pet.modelId)
-  return {
-    text,
-    toolLog,
-    conversation: conversationDao.get(conversation.id),
-    userMessage,
-    assistantMessage,
-    memoriesUsed: memories.map((item) => item.id)
+    const memoryMode = getMemoryMode(pet.modelId)
+    const memories = memoryMode === 'off' ? [] : memoryDao.search(messageText, 8, pet.modelId)
+    const apiFormat = settingsDao.get('aiApiFormat') || 'responses'
+    const recentRows = conversationDao.listMessages(conversation.id, 16)
+      .filter((item) => item.role === 'user' || item.role === 'assistant')
+    const { history: recent, imageCount } = buildChatHistory(recentRows, apiFormat)
+    const current = conversationDao.get(conversation.id)
+    const mode = petProfileService.CHAT_MODES.includes(pet.profile.mode) ? pet.profile.mode : 'concise'
+    const visionRule = imageCount > 0 ? `\n${t('pet.visionSystemRule', { count: imageCount })}` : ''
+    const instructions = `${t('pet.systemInstruction', { name: pet.profile.petName, personality: pet.profile.personality })}\n${t(`pet.modeInstruction_${mode}`)}\n${t('pet.responseLanguageRule')}${visionRule}${projectContext()}${summaryContext(current)}${memoryContext(memories)}`
+    // 最近消息与会话摘要已经包含完整上下文，让模型自主选择工具；
+    // 不按单句正则强制路由，确保“做啊/继续”等承接表达能继承真实会话意图。
+    const forcedTool = null
+    const { text, toolLog } = await runToolLoop(instructions, recent, 5, {
+      onDelta: options.onDelta,
+      signal: options.signal,
+      onTool: (tool) => { hasToolCalls = true; options.onTool?.(tool) }
+    }, forcedTool)
+    options.signal?.throwIfAborted()
+    const assistantMessage = conversationDao.appendMessage(conversation.id, 'assistant', text)
+    scheduleMaintenance(conversation.id, userMessage, assistantMessage, pet.modelId)
+    return {
+      text,
+      toolLog,
+      conversation: conversationDao.get(conversation.id),
+      userMessage,
+      assistantMessage,
+      memoriesUsed: memories.map((item) => item.id)
+    }
+  } catch (error) {
+    if (userMessage) {
+      error.conversationId = conversation.id
+      error.retryMessageId = userMessage.id
+      error.hasToolCalls = hasToolCalls
+    }
+    throw error
+  } finally {
+    chattingConversations.delete(conversation.id)
   }
 }
 

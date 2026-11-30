@@ -2,7 +2,8 @@
 // 为工作空间注册系统级快捷键：按下即启动对应工作空间（主进程直接调用 workspaceEngine，无渲染器发送方）。
 // 复用 trayService 的启动守卫与通知，启动进度广播到所有窗口以便渲染层播放启动动画。
 const { globalShortcut, BrowserWindow, dialog } = require('electron')
-const { workspaceDao } = require('../db/index.cjs')
+const { workspaceDao, settingsDao } = require('../db/index.cjs')
+const shortcutId = require('./shortcutIdentity.cjs')
 const workspaceEngine = require('./workspaceEngine.cjs')
 const processManager = require('./processManager.cjs')
 const trayService = require('./trayService.cjs')
@@ -11,10 +12,6 @@ const { t } = require('../i18n.cjs')
 let callbacks = null
 const launching = new Set()
 const registeredShortcuts = new Map()
-
-function shortcutId(accelerator) {
-  return String(accelerator || '').trim().toLowerCase()
-}
 
 function broadcastProgress(progress) {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -91,6 +88,8 @@ function validateShortcut(accelerator, workspaceId = null) {
   if (!accel) return { valid: true }
 
   const id = shortcutId(accel)
+  if (id === shortcutId(settingsDao.get('petVisibilityShortcut'))) return { valid: false, reason: 'pet-conflict' }
+  if (require('./petStudyService.cjs').usesShortcut(accel)) return { valid: false, reason: 'study-conflict' }
   const duplicate = workspaceDao.list().find((workspace) =>
     workspace.id !== workspaceId && shortcutId(workspace.shortcut) === id
   )
@@ -172,6 +171,31 @@ function unregisterAll() {
   unregisterManagedShortcuts()
 }
 
+function updateShortcut(workspaceId, accelerator) {
+  const workspace = workspaceDao.get(workspaceId)
+  if (!workspace) throw new Error(t('engine.notFound', { id: workspaceId }))
+  const accel = String(accelerator || '').trim()
+  const validation = validateShortcut(accel, workspaceId)
+  if (!validation.valid) throw new Error(t(validation.reason === 'duplicate' ? 'errors.shortcutDuplicate' : ['pet-conflict', 'study-conflict'].includes(validation.reason) ? 'pet.visibilityShortcutStudyConflict' : 'errors.shortcutInvalid', { name: validation.workspaceName || '' }))
+  const nextId = shortcutId(accel)
+  const previous = [...registeredShortcuts.values()].find(item => item.workspaceId === workspaceId)
+  const retained = previous && shortcutId(previous.accelerator) === nextId && globalShortcut.isRegistered(previous.accelerator)
+  if (accel && !retained) {
+    let registered
+    try { registered = globalShortcut.register(accel, () => launchWorkspaceByShortcut(workspaceId).catch(error => console.error('[shortcut]', error))) }
+    catch (_) { throw new Error(t('errors.shortcutInvalid')) }
+    if (!registered) throw new Error(t('errors.shortcutOccupied'))
+  }
+  try { workspaceDao.updateShortcut(workspaceId, accel) }
+  catch (error) { if (accel && !retained) globalShortcut.unregister(accel); throw error }
+  if (previous && !retained) {
+    globalShortcut.unregister(previous.accelerator)
+    registeredShortcuts.delete(shortcutId(previous.accelerator))
+  }
+  if (accel) registeredShortcuts.set(nextId, { workspaceId, accelerator: retained ? previous.accelerator : accel })
+  return workspaceDao.get(workspaceId)
+}
+
 function init(nextCallbacks) {
   callbacks = nextCallbacks
 }
@@ -197,5 +221,6 @@ module.exports = {
   unregisterAll,
   validateShortcut,
   checkShortcutAvailability,
-  getStatus
+  getStatus,
+  updateShortcut
 }

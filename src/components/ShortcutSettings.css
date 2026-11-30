@@ -1,0 +1,15 @@
+.shortcut-settings { display: grid; gap: 18px; min-width: 0; }
+.shortcut-settings__intro { margin: 10px 0 18px; color: var(--brand-muted-foreground); font-size: 12px; line-height: 1.7; }
+.shortcut-settings__group-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.shortcut-settings__group-title h3 { margin: 0; font-size: 14px; }
+.shortcut-settings__group-title label { display: flex; align-items: center; gap: 10px; color: var(--brand-muted-foreground); font-size: 12px; }
+.shortcut-settings__group-title select { min-width: 140px; max-width: 240px; padding: 8px 12px; border: 1px solid var(--pet-line); border-radius: 8px; background: var(--brand-input); color: var(--brand-foreground); }
+.shortcut-settings__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); align-items: start; gap: 22px; padding: 20px 0; border-top: 1px solid var(--pet-line); }
+.shortcut-settings__group-title + .shortcut-settings__row { margin-top: 14px; }
+.shortcut-settings__label strong { font-size: 12px; }
+.shortcut-settings__label p { margin: 7px 0 0; color: var(--brand-muted-foreground); font-size: 11px; line-height: 1.7; }
+.shortcut-settings__row .shortcut-field { min-width: 0; }
+.shortcut-settings__row .shortcut-hint { margin-bottom: 0; }
+.shortcut-settings__row.pet-visibility-shortcut { padding-bottom: 0; border-bottom: 0; }
+@media (max-width: 1200px) { .shortcut-settings__row { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 600px) { .shortcut-settings__group-title label { width: 100%; } .shortcut-settings__group-title select { flex: 1; max-width: 100%; min-width: 0; } }

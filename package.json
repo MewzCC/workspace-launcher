@@ -25,6 +25,8 @@
     "test:ai-memory": "node scripts/verify-ai-memory.cjs",
     "test:workbench-layout": "npm run build && electron scripts/verify-workbench-layout.cjs",
     "test:ipc": "node scripts/verify-ipc.cjs",
+    "test:tray": "node scripts/verify-tray-i18n.cjs",
+    "test:chat-control": "electron scripts/verify-chat-control.cjs",
     "test:pet-drag": "node scripts/verify-pet-drag-animation.cjs",
     "test:pet-dialog": "electron scripts/verify-pet-dialog.cjs",
     "test:pet-performance": "node scripts/verify-pet-performance.cjs",

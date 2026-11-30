@@ -13,7 +13,8 @@ const DEFAULT_BEHAVIOR = {
   dialogOnly: false,
   bubbleWidth: 336,
   bubbleMaxHeight: 400,
-  position: null
+  position: null,
+  bubblePosition: null
 }
 
 function selectedModelId() {
@@ -54,7 +55,8 @@ function normalize(profile = {}, defaults = {}) {
     dialogOnly: typeof profile.dialogOnly === 'boolean' ? profile.dialogOnly : DEFAULT_BEHAVIOR.dialogOnly,
     bubbleWidth: Math.round(clamp(profile.bubbleWidth, 200, 720, DEFAULT_BEHAVIOR.bubbleWidth)),
     bubbleMaxHeight: Math.round(clamp(profile.bubbleMaxHeight, 80, 640, DEFAULT_BEHAVIOR.bubbleMaxHeight)),
-    position: validPosition(profile.position)
+    position: validPosition(profile.position),
+    bubblePosition: validPosition(profile.bubblePosition)
   }
 }
 

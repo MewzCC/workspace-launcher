@@ -19,6 +19,7 @@ const PET_ACTIONS = ['idle', 'wave', 'jump', 'failed', 'waiting', 'working', 're
 const instances = new Map()
 let callbacks
 let interactionService = interactionModule
+let overlaysHidden = false
 
 function model(id) {
   const value = petModelService.getRuntimeModel(id)
@@ -114,10 +115,17 @@ class PetInstance {
     this.moveImmediate = null
     this.dragOffset = null
     this.enforcing = false
+    this.hidden = overlaysHidden
+    this.bubblePosition = profile(id).bubblePosition
+    this.bubbleDragOffset = null
+    this.bubbleRemaining = 0
+    this.bubbleDeadline = 0
+    this.dialogFallback = false
   }
+  isDialogOnly() { return profile(this.id).dialogOnly || !settingsDao.get('petEnabled') || !activeIds().includes(this.id) }
   config() {
     const p = profile(this.id)
-    return { instanceId: this.id, model: model(this.id), settings: { enabled: activeIds().includes(this.id), ...p, study: petStudyService.getSettings(this.id), dimensions: dimensions(this.id), chatOpen: this.chatOpen } }
+    return { instanceId: this.id, model: model(this.id), settings: { enabled: Boolean(settingsDao.get('petEnabled') && activeIds().includes(this.id)), ...p, avatarVisible: !this.isDialogOnly(), visibilityShortcut: petStudyService.getVisibilityShortcut(), study: petStudyService.getSettings(this.id), dimensions: dimensions(this.id), chatOpen: this.chatOpen } }
   }
   position() { return profile(this.id).position || home(this.id, Math.max(0, activeIds().indexOf(this.id))) }
   setBounds(x, y) {
@@ -201,8 +209,85 @@ class PetInstance {
     return win
   }
   show() {
-    if (profile(this.id).dialogOnly) { this.setChat(true); return this.chatWindow }
-    const win = this.createPet(); win.showInactive(); return win
+    if (this.isDialogOnly()) { this.setChat(true); return this.chatWindow }
+    const win = this.createPet(); if (!this.hidden) win.showInactive(); return win
+  }
+  pauseBubble() {
+    if (this.bubbleTimer) this.bubbleRemaining = Math.max(1, this.bubbleDeadline - Date.now())
+    clearTimeout(this.bubbleTimer)
+    this.bubbleTimer = null
+  }
+  resumeBubble() {
+    clearTimeout(this.bubbleTimer)
+    this.bubbleTimer = null
+    if (this.hidden || this.bubbleDragOffset || !this.bubbleWindow || !this.bubbleRemaining) return
+    this.bubbleDeadline = Date.now() + this.bubbleRemaining
+    this.bubbleTimer = setTimeout(() => {
+      this.bubbleTimer = null
+      this.bubbleRemaining = 0
+      this.bubbleWindow?.destroy()
+      this.bubbleWindow = null
+      this.bubbleMeasuredSize = null
+    }, this.bubbleRemaining)
+  }
+  hideGroup() {
+    this.hidden = true
+    this.pauseBubble()
+    for (const win of [this.petWindow, this.chatWindow, this.bubbleWindow, this.quickAddWindow]) if (win && !win.isDestroyed()) win.hide()
+  }
+  showGroup() {
+    this.hidden = false
+    this.dialogFallback = !settingsDao.get('petEnabled') || !activeIds().includes(this.id)
+    if (!this.isDialogOnly()) this.show()
+    this.setChat(true)
+    if (!this.bubbleWindow || this.bubbleWindow.isDestroyed()) this.bubble(this.bubblePayload?.text || t('pet.dialogReady'))
+    else { this.bubbleWindow.showInactive(); this.resumeBubble() }
+    if (this.quickAddWindow && !this.quickAddWindow.isDestroyed()) this.quickAddWindow.showInactive()
+    this.refresh()
+  }
+  startBubbleDrag() {
+    if (!this.bubbleWindow || this.bubbleWindow.isDestroyed()) return
+    const cursor = screen.getCursorScreenPoint()
+    const bounds = this.bubbleWindow.getBounds()
+    this.bubbleDragOffset = { x: cursor.x - bounds.x, y: cursor.y - bounds.y }
+    this.pauseBubble()
+  }
+  moveBubbleDrag() {
+    if (!this.bubbleDragOffset) return
+    const cursor = screen.getCursorScreenPoint()
+    this.placeBubble(cursor.x - this.bubbleDragOffset.x, cursor.y - this.bubbleDragOffset.y)
+  }
+  placeBubble(x, y) {
+    if (!this.bubbleWindow || this.bubbleWindow.isDestroyed()) return
+    const size = this.bubbleWindow.getBounds()
+    this.bubblePosition = this.clampBubble({ x, y }, size)
+    this.positionOverlays()
+  }
+  clampBubble(point, size) {
+    const { workArea } = screen.getDisplayNearestPoint(point)
+    return {
+      x: Math.round(Math.max(workArea.x, Math.min(workArea.x + workArea.width - size.width, point.x))),
+      y: Math.round(Math.max(workArea.y, Math.min(workArea.y + workArea.height - size.height, point.y)))
+    }
+  }
+  endBubbleDrag() {
+    if (!this.bubbleDragOffset) return
+    this.moveBubbleDrag()
+    this.bubbleDragOffset = null
+    petProfileService.update(this.id, { bubblePosition: this.bubblePosition })
+    this.resumeBubble()
+  }
+  nudgeBubble(delta) {
+    if (!this.bubbleWindow || this.bubbleWindow.isDestroyed()) return
+    const bounds = this.bubbleWindow.getBounds()
+    this.placeBubble(bounds.x + delta.x, bounds.y + delta.y)
+    petProfileService.update(this.id, { bubblePosition: this.bubblePosition })
+  }
+  resetBubblePosition() {
+    this.bubblePosition = null
+    petProfileService.update(this.id, { bubblePosition: null })
+    this.positionOverlays()
+    return { success: true }
   }
   destroy() {
     clearTimeout(this.bubbleTimer)
@@ -210,6 +295,7 @@ class PetInstance {
     this.moveImmediate = null
     this.pendingMove = null
     this.dragOffset = null
+    this.bubbleDragOffset = null
     for (const win of [this.chatWindow, this.bubbleWindow, this.quickAddWindow, this.petWindow]) if (win && !win.isDestroyed()) win.destroy()
     this.chatWindow = this.bubbleWindow = this.quickAddWindow = this.petWindow = null
     this.bubblePlacement = null
@@ -227,7 +313,7 @@ class PetInstance {
     })
     this.chatWindow = win
     win.on('closed', () => { if (this.chatWindow === win) this.chatWindow = null })
-    win.once('ready-to-show', () => { if (this.chatOpen) { this.positionOverlays(); win.show(); win.focus() } })
+    win.once('ready-to-show', () => { if (this.chatOpen && !this.hidden) { this.positionOverlays(); win.show(); win.focus() } })
     load(win, 'pet-chat', this.id)
     return win
   }
@@ -235,7 +321,7 @@ class PetInstance {
     this.chatOpen = Boolean(open)
     if (this.chatOpen) {
       const win = this.createChat(); this.positionOverlays()
-      if (!win.webContents.isLoading()) { win.show(); win.focus() }
+      if (!this.hidden && !win.webContents.isLoading()) { win.show(); win.focus() }
     } else if (this.chatWindow && !this.chatWindow.isDestroyed()) this.chatWindow.destroy()
     if (this.petWindow && !this.petWindow.isDestroyed()) this.petWindow.webContents.send('pet:chatVisibility', this.chatOpen)
     return { open: this.chatOpen, instanceId: this.id }
@@ -249,25 +335,25 @@ class PetInstance {
   }
   bubbleAppearance() {
     const p = profile(this.id)
-    const position = this.petBounds || this.position()
+    const position = this.bubblePosition || this.petBounds || this.position()
     const { workArea } = screen.getDisplayNearestPoint(position)
     return {
       width: Math.max(1, Math.min(p.bubbleWidth, workArea.width - 12)),
       maxHeight: Math.max(1, Math.min(p.bubbleMaxHeight, workArea.height - 12))
     }
   }
-  chatWidth() { return profile(this.id).dialogOnly ? this.bubbleAppearance().width + 12 : CHAT.width }
+  chatWidth() { return this.isDialogOnly() ? this.bubbleAppearance().width + 12 : CHAT.width }
   createBubble() {
     if (this.bubbleWindow && !this.bubbleWindow.isDestroyed()) return this.bubbleWindow
     const win = new BrowserWindow({
       // 宽度足够完成最终排版，高度保持最小；内容可自然溢出并回报真实高度。
       // 即使尺寸回报延迟，也不会留下大块不断增长的透明画布。
-      width: this.bubbleAppearance().width + 12, height: 64, transparent: true, backgroundColor: '#00000000', frame: false, show: false, focusable: false, resizable: false,
+      width: this.bubbleAppearance().width + 12, height: 64, transparent: true, backgroundColor: '#00000000', frame: false, show: false, focusable: true, resizable: false,
       alwaysOnTop: profile(this.id).alwaysOnTop, skipTaskbar: true, hasShadow: false,
       webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, '../preload/index.cjs') }
     })
     this.bubbleWindow = win
-    // Long replies remain scrollable without taking keyboard focus from the chat bar.
+    // Show without activating; an intentional click can focus the drag/reset controls.
     win.setIgnoreMouseEvents(false)
     win.webContents.on('did-finish-load', () => {
       if (this.bubblePayload) win.webContents.send('pet:bubbleContent', this.bubblePayload)
@@ -291,14 +377,14 @@ class PetInstance {
     })
     this.quickAddWindow = win
     win.on('closed', () => { if (this.quickAddWindow === win) this.quickAddWindow = null })
-    win.once('ready-to-show', () => { this.positionOverlays(); win.show(); win.focus() })
+    win.once('ready-to-show', () => { if (!this.hidden) { this.positionOverlays(); win.show(); win.focus() } })
     load(win, 'pet-study-add', this.id)
     return win
   }
   openQuickAdd() {
     const win = this.createQuickAdd()
     this.positionOverlays()
-    if (!win.webContents.isLoading()) { win.show(); win.focus() }
+    if (!this.hidden && !win.webContents.isLoading()) { win.show(); win.focus() }
   }
   toggleQuickAdd() {
     if (this.quickAddWindow && !this.quickAddWindow.isDestroyed() && this.quickAddWindow.isVisible()) {
@@ -313,7 +399,7 @@ class PetInstance {
     // 目标 bounds 是桌宠移动的唯一可信位置。Windows 的 getBounds() 在连续
     // setBounds 后可能短暂返回旧坐标，尺寸回报不能使用它重新锚定气泡。
     const pet = petBounds || this.petBounds || { ...this.position(), ...dimensions(this.id) }
-    const dialogOnly = profile(this.id).dialogOnly
+    const dialogOnly = this.isDialogOnly()
     let bubbleAnchor = pet
     const { workArea } = screen.getDisplayNearestPoint({ x: pet.x, y: pet.y })
     if (this.chatWindow && !this.chatWindow.isDestroyed()) {
@@ -328,7 +414,9 @@ class PetInstance {
     if (this.bubbleWindow && !this.bubbleWindow.isDestroyed()) {
       const w = width || this.bubbleWindow.getBounds().width
       const h = height || this.bubbleWindow.getBounds().height
-      const target = calculateBubbleBounds(bubbleAnchor, { width: w, height: h }, workArea)
+      const target = this.bubblePosition
+        ? { ...this.clampBubble(this.bubblePosition, { width: w, height: h }), placement: 'floating' }
+        : calculateBubbleBounds(bubbleAnchor, { width: w, height: h }, workArea)
       setBoundsIfChanged(this.bubbleWindow, { x: target.x, y: target.y, width: w, height: h })
       const placement = target.placement
       if (this.bubblePlacement !== placement) {
@@ -359,23 +447,18 @@ class PetInstance {
     }
     this.bubbleMeasuredSize = { width, height }
     this.positionOverlays(width, height)
-    this.bubbleWindow.showInactive()
+    if (!this.hidden) this.bubbleWindow.showInactive()
   }
   bubble(text, minimum) {
     const content = String(text || '').trim().slice(0, 1200)
-    if (!content || !activeIds().includes(this.id)) return { success: false }
+    if (!content || (!activeIds().includes(this.id) && !this.chatOpen)) return { success: false }
     const duration = calculatePetBubbleDuration(content, minimum)
     this.bubblePayload = { text: content, duration, instanceId: this.id, ...this.bubbleAppearance() }
     this.bubbleMeasuredSize = null
     const win = this.createBubble()
     if (!win.webContents.isLoading()) win.webContents.send('pet:bubbleContent', this.bubblePayload)
-    clearTimeout(this.bubbleTimer)
-    this.bubbleTimer = setTimeout(() => {
-      if (this.bubbleWindow && !this.bubbleWindow.isDestroyed()) this.bubbleWindow.destroy()
-      this.bubbleWindow = null
-      this.bubblePlacement = null
-      this.bubbleMeasuredSize = null
-    }, duration)
+    this.bubbleRemaining = duration
+    this.resumeBubble()
     return { success: true, duration }
   }
   action(action = {}) {
@@ -385,9 +468,10 @@ class PetInstance {
     this.petWindow.webContents.send('pet:action', visual)
   }
   refresh() {
-    if (!activeIds().includes(this.id)) return
+    if ((!settingsDao.get('petEnabled') || !activeIds().includes(this.id)) && !this.dialogFallback) return
     const p = profile(this.id)
-    if (p.dialogOnly) {
+    const dialogOnly = this.isDialogOnly()
+    if (dialogOnly) {
       if (this.petWindow && !this.petWindow.isDestroyed()) {
         this.savePosition()
         this.dragOffset = null
@@ -400,7 +484,7 @@ class PetInstance {
       this.setBounds(b.x, b.y)
       win.setOpacity(p.opacity)
     }
-    this.dialogOnly = p.dialogOnly
+    this.dialogOnly = dialogOnly
     this.positionOverlays()
     if (this.bubblePayload && this.bubbleWindow && !this.bubbleWindow.isDestroyed()) {
       this.bubblePayload = { ...this.bubblePayload, ...this.bubbleAppearance() }
@@ -421,10 +505,24 @@ function instance(id, create = true) {
   return instances.get(key)
 }
 function syncInstances() {
-  if (!settingsDao.get('petEnabled')) return destroyPetWindow()
-  const desired = new Set(activeIds())
-  for (const [id, item] of instances) if (!desired.has(id)) { item.destroy(); instances.delete(id) }
+  const desired = new Set(settingsDao.get('petEnabled') ? activeIds() : [])
+  for (const [id, item] of instances) {
+    if (item.dialogFallback) { item.refresh(); continue }
+    if (!desired.has(id)) { item.destroy(); instances.delete(id) }
+  }
   for (const id of desired) instance(id).refresh()
+}
+function toggleVisibility() {
+  const visible = [...instances.values()].some(item => !item.hidden && [item.petWindow, item.chatWindow, item.bubbleWindow].some(win => win && !win.isDestroyed()))
+  overlaysHidden = visible
+  if (visible) for (const item of instances.values()) item.hideGroup()
+  else {
+    const ids = settingsDao.get('petEnabled') ? activeIds() : []
+    const targets = new Set([...ids, ...[...instances.values()].filter(item => item.dialogFallback).map(item => item.id)])
+    if (!targets.size) targets.add(selectedId())
+    for (const id of targets) instance(id).showGroup()
+  }
+  return { visible: !overlaysHidden }
 }
 function listInstances() {
   const active = new Set(activeIds())
@@ -437,6 +535,8 @@ function setInstanceEnabled(id, enabled) {
   if (enabled) next.add(key); else next.delete(key)
   settingsDao.set('petInstanceIds', [...next])
   settingsDao.set('petEnabled', next.size > 0)
+  // Explicitly disabling a pet closes its windows; shortcut hiding only hides them.
+  if (!enabled) destroyPetWindow(key)
   syncInstances()
   interactionService?.reschedule?.()
   petStudyService.reschedule(key)
@@ -487,6 +587,13 @@ const petRoutes = [
   { channel: 'pet:dragStart', kind: 'on', schema: [idSchema], handler: (_e, id) => instance(id)?.startDrag() },
   { channel: 'pet:dragMove', kind: 'on', schema: [idSchema], handler: (_e, id) => instance(id)?.moveDrag() },
   { channel: 'pet:dragEnd', kind: 'on', schema: [idSchema], handler: (_e, id) => instance(id)?.endDrag() },
+  { channel: 'pet:bubbleDragStart', kind: 'on', schema: [idSchema], handler: (_e, id) => instance(id, false)?.startBubbleDrag() },
+  { channel: 'pet:bubbleDragMove', kind: 'on', schema: [idSchema], handler: (_e, id) => instance(id, false)?.moveBubbleDrag() },
+  { channel: 'pet:bubbleDragEnd', kind: 'on', schema: [idSchema], handler: (_e, id) => instance(id, false)?.endBubbleDrag() },
+  { channel: 'pet:bubbleNudge', kind: 'on', schema: [idSchema, v.obj({ x: v.num({ min: -100, max: 100 }), y: v.num({ min: -100, max: 100 }) })], handler: (_e, id, delta) => instance(id, false)?.nudgeBubble(delta) },
+  { channel: 'pet:resetBubblePosition', schema: [idSchema], handler: (_e, id) => instance(id).resetBubblePosition() },
+  { channel: 'pet:toggleVisibility', schema: [], handler: () => toggleVisibility() },
+  { channel: 'pet:setVisibilityShortcut', schema: [v.str({ max: 80 })], handler: (_e, accelerator) => petStudyService.setVisibilityShortcut(accelerator) },
   { channel: 'pet:setMousePassthrough', kind: 'on', schema: [idSchema, v.bool()], handler: (_e, id, value) => instance(id)?.petWindow?.setIgnoreMouseEvents(Boolean(value), value ? { forward: true } : undefined) },
   { channel: 'pet:savePosition', kind: 'on', schema: [idSchema], handler: (_e, id) => instance(id)?.savePosition() },
   { channel: 'pet:performAction', kind: 'on', schema: [v.or(idSchema, actionSchema), v.optional(actionSchema)], handler: (_e, first, second) => instance(typeof first === 'object' ? undefined : first)?.action(typeof first === 'object' ? first : second) },
@@ -554,7 +661,7 @@ const petRoutes = [
 ]
 
 function init(nextCallbacks) {
-  app.once('will-quit', () => petImportService.dispose())
+  app.once('will-quit', () => { petImportService.dispose(); petStudyService.shutdown() })
   callbacks = nextCallbacks
   defineRoutes(petRoutes); installHandlers(); syncInstances()
   interactionService.init({
@@ -563,6 +670,7 @@ function init(nextCallbacks) {
     showSpeech: (id, text) => { const item = instance(id, false); if (!profile(id).dialogOnly) item?.show(); item?.action({ state: 'wave', bubble: text, duration: 2400 }) }
   })
   petStudyService.init({
+    toggleVisibility,
     getActivePetIds: activeIds,
     getSelectedPetId: selectedId,
     isPetActive: (id) => activeIds().includes(String(id)),
@@ -574,7 +682,10 @@ function init(nextCallbacks) {
 }
 function refresh() { syncInstances() }
 function showPetWindow(id) { if (!settingsDao.get('petEnabled')) return null; return instance(id).show() }
-function hidePetWindow(id) { const item = instance(id, false); for (const win of [item?.petWindow, item?.chatWindow, item?.bubbleWindow]) if (win && !win.isDestroyed()) win.hide() }
+function hidePetWindow(id) { instance(id, false)?.hideGroup() }
+function canRestoreOverlay(win) {
+  return ![...instances.values()].some(item => item.hidden && [item.petWindow, item.chatWindow, item.bubbleWindow, item.quickAddWindow].includes(win))
+}
 function destroyPetWindow(id) {
   if (id) { const item = instance(id, false); item?.destroy(); instances.delete(String(id)); return }
   for (const item of instances.values()) item.destroy()
@@ -585,4 +696,4 @@ function showPetBubble(text, duration, id) { return instance(id).bubble(text, du
 function getRuntimeConfig(id) { return instance(id).config() }
 function isAnyChatOpen() { return [...instances.values()].some((item) => item.chatOpen) }
 
-module.exports = { init, refresh, showPetWindow, hidePetWindow, destroyPetWindow, getRuntimeConfig, sendPetAction, showPetBubble, listInstances, setInstanceEnabled, isAnyChatOpen, petRoutes }
+module.exports = { init, refresh, showPetWindow, hidePetWindow, destroyPetWindow, getRuntimeConfig, sendPetAction, showPetBubble, listInstances, setInstanceEnabled, isAnyChatOpen, petRoutes, canRestoreOverlay }

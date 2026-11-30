@@ -128,7 +128,22 @@ export default {
     darkMode: '暗色模式',
     version: '版本'
   },
+  shortcutSettings: {
+    loading: '正在加载快捷键…',
+    recordHint: '点击后按下组合键，Esc 退出录制；清空可禁用。',
+    title: '快捷键设置', description: '集中管理全部全局快捷键。点击输入框按下组合键即可保存，清空可禁用；冲突时保留原绑定。',
+    global: '桌面显隐', study: '学习与模式切换', pet: '所属桌宠', studyScope: '学习快捷键按桌宠保存，由当前启用的桌面学习实例使用。',
+    workspaces: '工作空间启动', noWorkspaces: '创建工作空间后，可在这里设置一键启动快捷键。', launchWorkspace: '一键启动此工作空间',
+    saved: '快捷键已保存', cleared: '快捷键已禁用', manage: '前往快捷键设置', workspaceHint: '快捷键已统一到“桌宠设置 → 快捷键设置”，请先保存工作空间再配置。'
+  },
   petCenter: {
+    visibilityShortcut: '桌宠与对话框显隐快捷键', visibilityShortcutDesc: '全局共用一个快捷键，同时显示或隐藏宠物、输入框与回复气泡；未启用桌宠时仅显示对话框。',
+    visibilityShortcutHint: '默认 Ctrl + Alt + P。隐藏时保留输入草稿和回复，清空后禁用快捷键。', visibilityShortcutSaved: '快捷键已生效', visibilityShortcutCleared: '显隐快捷键已禁用',
+    visibilityShortcutUnavailable: '快捷键暂不可用，请重新设置一个组合。', visibilityShortcutConflict: '该组合已用于桌宠与对话框显隐', toggleDesktopDialogs: '显示 / 隐藏',
+    moveBubble: '拖动气泡', moveBubbleHint: '拖动此处移动气泡；方向键微调，Shift 加速', resetBubblePosition: '恢复气泡跟随位置',
+    stopGeneration: '停止生成', stopping: '正在停止…', chatStopped: '已停止生成', retryMessage: '重试上一条消息', retry: '重试',
+    chatInterrupted: '回复未完成',
+    retryToolWarning: '上一轮包含工具操作，部分操作可能已经执行。重试可能重复执行，是否继续？',
     desktopEnabled: '启用桌面陪伴', desktopEnabledDesc: '开启当前桌宠的桌面浮窗；关闭后同时收起宠物、对话框和气泡。',
     dialogOnly: '仅显示对话框', dialogOnlyDesc: '隐藏宠物形象，保留聊天输入框和回复气泡。可用左侧手柄拖动，或聚焦手柄后按方向键移动。',
     openDesktopChat: '打开桌面对话', moveDesktopChat: '移动对话框（方向键移动，Shift 加速）',
@@ -201,7 +216,7 @@ export default {
     backToTop: '返回顶部',
     loading: '正在加载学习引擎…', title: '桌宠学习模式',
     modeCompanion: '桌宠模式', modeCompanionDesc: '保持普通单击聊天，不轮播词条', modeStudy: '单词学习', modeStudyDesc: '气泡自动轮播；单击表示“记住了”', modeStealth: '摸鱼学习', modeStealthDesc: '低打扰轮播；单击或快捷键快速添加',
-    targetLanguage: '目标语言', interval: '轮播间隔', seconds: '秒', shortcut: '快速操作快捷键', modeSwitchShortcut: '切换模式快捷键', shortcutChecking: '正在检查快捷键…', shortcutDuplicate: '已被工作空间“{name}”使用', shortcutStudyConflict: '与另一项学习快捷键冲突', shortcutOccupied: '快捷键已被其他程序占用', shortcutInvalid: '无效的快捷键组合', shortcutSaved: '快捷键可用并已保存', shortcutPlaceholder: '点击后按下组合键', shortcutRecording: '请按下新的快捷键组合，Esc 取消', shortcutHint: '摸鱼模式切换快速添加窗；学习模式将当前词标记为已掌握', modeSwitchHint: '依次切换桌宠、单词学习和摸鱼学习模式',
+    targetLanguage: '目标语言', interval: '轮播间隔', seconds: '秒', shortcut: '快速操作快捷键', modeSwitchShortcut: '切换模式快捷键', shortcutChecking: '正在检查快捷键…', shortcutDuplicate: '已被工作空间“{name}”使用', shortcutStudyConflict: '与学习或桌宠显隐快捷键冲突', shortcutOccupied: '快捷键已被其他程序占用', shortcutInvalid: '无效的快捷键组合', shortcutSaved: '快捷键可用并已保存', shortcutPlaceholder: '点击后按下组合键', shortcutRecording: '请按下新的快捷键组合，Esc 取消', shortcutHint: '摸鱼模式切换快速添加窗；学习模式将当前词标记为已掌握', modeSwitchHint: '依次切换桌宠、单词学习和摸鱼学习模式',
     statTerms: '词条', statDue: '待复习', statToday: '今日完成', statMemory: '长期记忆', addTitle: '添加与 AI 创建', termPlaceholder: '只需输入单词或短语', adding: 'AI 补全中…', addWithAi: 'AI 补全并添加', defaultTopic: '日常高频词汇', topicPlaceholder: '让 AI 创建的主题，例如：商务英语', generating: '创建中…', generate: 'AI 创建 12 条', aiHint: 'AI 使用桌宠中心已配置的模型，内容会按当前目标语言生成。', addedNotice: 'AI 已补全词条并加入智能复习队列', generatedNotice: 'AI 已创建 {count} 条 {language} 学习卡片',
     libraryTitle: '当前词库', searchPlaceholder: '搜索 {language} 词条或中文释义', searchAria: '搜索当前语言词库', searching: '搜索中…', results: '{count} 条结果', resetColumns: '重置列宽', colTerm: '词条', colPronunciation: '音标', colMeaning: '中文释义', colState: '状态', colReview: '复习反馈', colActions: '操作', resizeColumn: '调整“{column}”列宽', tableCaption: '{language} 学习词库', meaningMissing: '待补充释义', stateNew: '新词', stateDue: '待复习', stateLearning: '学习中', stateMastered: '已掌握',
     ratingAgainShort: '忘', ratingAgain: '忘记', ratingHardShort: '难', ratingHard: '困难', ratingGoodShort: '会', ratingGood: '认识并退出记忆循环', ratingEasyShort: '易', ratingEasy: '简单', deleteItem: '删除词条“{term}”', emptyLibrary: '还没有该语言的词条，手动添加或让 AI 创建一组。', noResults: '没有找到匹配的词条或中文释义。', pagination: '词库分页', previousPage: '上一页', nextPage: '下一页', pageStatus: '第 {page} / {pages} 页'

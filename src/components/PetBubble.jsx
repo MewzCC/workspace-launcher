@@ -1,9 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { GripVertical, RotateCcw } from 'lucide-react'
+import { useT } from '../hooks/useT'
 import { petApi } from '../lib/ipc'
 import { renderMarkdown } from '../lib/markdown'
 import './PetBubble.css'
 
 function PetBubble() {
+  const t = useT()
   const instanceId = new URLSearchParams(window.location.hash.split('?')[1] || '').get('instance') || undefined
   const [payload, setPayload] = useState(null)
   const [placement, setPlacement] = useState('top')
@@ -54,6 +57,28 @@ function PetBubble() {
   if (!payload) return null
   return (
     <div ref={bubbleRef} className={`pet-floating-bubble pet-floating-bubble--${placement}`} style={{ '--pet-bubble-width': `${payload.width || 336}px`, '--pet-bubble-max-height': `${payload.maxHeight || 400}px` }}>
+      <div className="pet-floating-bubble__toolbar">
+        <button type="button" className="pet-floating-bubble__drag" title={t('petCenter.moveBubbleHint')} aria-label={t('petCenter.moveBubble')}
+          onPointerDown={event => {
+            if (event.button !== 0) return
+            event.preventDefault()
+            event.currentTarget.focus()
+            event.currentTarget.setPointerCapture(event.pointerId)
+            petApi.bubbleDragStart(instanceId)
+          }}
+          onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) petApi.bubbleDragMove(instanceId) }}
+          onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}
+          onLostPointerCapture={() => petApi.bubbleDragEnd(instanceId)}
+          onKeyDown={event => {
+            const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+            if (!direction) return
+            event.preventDefault()
+            const step = event.shiftKey ? 30 : 10
+            petApi.bubbleNudge({ x: direction[0] * step, y: direction[1] * step }, instanceId)
+          }}
+        ><GripVertical size={14} aria-hidden="true" /><span>{t('petCenter.moveBubble')}</span></button>
+        <button type="button" className="pet-floating-bubble__reset" title={t('petCenter.resetBubblePosition')} aria-label={t('petCenter.resetBubblePosition')} onClick={() => petApi.resetBubblePosition(instanceId).catch(() => {})}><RotateCcw size={13} aria-hidden="true" /></button>
+      </div>
       <div
         ref={contentRef}
         className="md-render pet-bubble-md"

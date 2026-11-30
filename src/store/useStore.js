@@ -82,6 +82,7 @@ export const useStore = create((set, get) => ({
   language: getInitialLanguage(),
   // 当前页面 key，默认首页
   currentView: 'dashboard',
+  shortcutSettingsRequested: false,
   // 侧边栏是否折叠（桌面端）
   sidebarCollapsed: (() => { try { return localStorage.getItem('lp-sidebar-collapsed') === 'true' } catch { return false } })(),
   // 移动端侧边栏抽屉是否展开
@@ -129,6 +130,7 @@ export const useStore = create((set, get) => ({
 
   // 切换当前页面，同时关闭移动端抽屉
   setCurrentView: (view) => set({ currentView: view, mobileNavOpen: false }),
+  openShortcutSettings: () => set({ currentView: 'pet-center', shortcutSettingsRequested: true, mobileNavOpen: false }),
 
   // 切换侧边栏折叠状态
   toggleSidebar: () => set((state) => {

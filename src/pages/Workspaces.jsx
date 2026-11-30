@@ -2,19 +2,17 @@ import { notify } from '../store/useToastStore'
 // 空间管理页面：工作空间 CRUD + 一键启动动画
 // 视觉对齐设计稿：页头(标题+副标题+CTA) + 卡片网格 + 模态表单
 import React, { useMemo, useRef, useState } from 'react'
-import { Plus, Pencil, Trash2, Play, PackageOpen, Search, X, CircleStop, LoaderCircle } from 'lucide-react'
+import { Plus, Pencil, Trash2, Play, PackageOpen, Search, X, CircleStop, LoaderCircle, Keyboard } from 'lucide-react'
 import GlassCard from '../components/ui/GlassCard'
 import GlowButton from '../components/ui/GlowButton'
 import Modal from '../components/Modal'
 import LaunchAnimation from '../components/LaunchAnimation'
 import SoftwareIcon from '../components/SoftwareIcon'
 import SoftwareOverflowPreview from '../components/SoftwareOverflowPreview'
-import ShortcutInput from '../components/ShortcutInput'
 import { useConfirmDialog } from '../components/ConfirmDialog'
 import { useStore } from '../store/useStore'
 import { workspaceApi } from '../lib/ipc'
 import { useProcessStatuses } from '../hooks/useProcessStatuses'
-import { useShortcutValidation } from '../hooks/useShortcutValidation'
 import { useT } from '../hooks/useT'
 import './Workspaces.css'
 
@@ -45,19 +43,18 @@ function Workspaces() {
   // Modal 与表单状态
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
-  const [form, setForm] = useState({ name: '', description: '', icon: '🚀', shortcut: '' })
+  const [form, setForm] = useState({ name: '', description: '', icon: '🚀' })
   // 已选软件：[{ software_id, name, icon, launch_order, delay_ms }]
   const [selectedSoftware, setSelectedSoftware] = useState([])
   const [softwareSearch, setSoftwareSearch] = useState('')
   const [saving, setSaving] = useState(false)
   // 防止保存重复提交
   const savingRef = useRef(false)
-  const shortcutValidation = useShortcutValidation(form.shortcut, editingId)
 
   // 打开新建 Modal
   const openCreate = () => {
     setEditingId(null)
-    setForm({ name: '', description: '', icon: '🚀', shortcut: '' })
+    setForm({ name: '', description: '', icon: '🚀' })
     setSelectedSoftware([])
     setSoftwareSearch('')
     setModalOpen(true)
@@ -70,8 +67,7 @@ function Workspaces() {
     setForm({
       name: workspace.name || '',
       description: workspace.description || '',
-      icon: workspace.icon || '🚀',
-      shortcut: workspace.shortcut || ''
+      icon: workspace.icon || '🚀'
     })
     // 将工作空间的 software 映射为可编辑项
     setSelectedSoftware(
@@ -132,7 +128,6 @@ function Workspaces() {
       notify.warning(t('workspaces.nameRequired'))
       return
     }
-    if (!(await shortcutValidation.validateNow(form.shortcut))) return
     savingRef.current = true
     setSaving(true)
     try {
@@ -141,7 +136,6 @@ function Workspaces() {
         name: form.name.trim(),
         description: form.description.trim(),
         icon: form.icon,
-        shortcut: form.shortcut.trim(),
         software: selectedSoftware
           .slice()
           .sort((a, b) => Number(a.launch_order) - Number(b.launch_order))
@@ -162,11 +156,7 @@ function Workspaces() {
       closeModal()
     } catch (err) {
       console.error('保存工作空间失败:', err)
-      if (form.shortcut) {
-        shortcutValidation.setError(err?.message || t('workspaces.shortcutCheckFailed'))
-      } else {
-        notify.error(t('common.savingFailed') + (err?.message || err))
-      }
+      notify.error(t('common.savingFailed') + (err?.message || err))
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -249,10 +239,13 @@ function Workspaces() {
           <h1 className="page-title">{t('workspaces.title')}</h1>
           <p className="page-subtitle">{t('workspaces.subtitle')}</p>
         </div>
+        <div className="workspace-header-actions">
+        <GlowButton variant="ghost" size="md" onClick={() => useStore.getState().openShortcutSettings()}><Keyboard size={16} />{t('shortcutSettings.manage')}</GlowButton>
         <GlowButton variant="primary" size="md" onClick={openCreate}>
           <Plus size={16} />
           {t('workspaces.add')}
         </GlowButton>
+        </div>
       </section>
 
       {/* 工作空间网格 / 空状态 */}
@@ -374,7 +367,7 @@ function Workspaces() {
           onClose={closeModal}
           onSave={handleSave}
           saveText={saving ? t('common.saving') : t('common.save')}
-          saveDisabled={saving || shortcutValidation.status === 'checking' || shortcutValidation.status === 'error'}
+          saveDisabled={saving}
           closeDisabled={saving}
         >
           {/* 名称 */}
@@ -428,17 +421,9 @@ function Workspaces() {
             </div>
           </div>
 
-          {/* 全局快捷键 */}
           <div className="form-group">
             <label className="form-label">{t('workspaces.shortcut')}</label>
-            <ShortcutInput
-              value={form.shortcut}
-              validationStatus={shortcutValidation.status}
-              validationMessage={shortcutValidation.message}
-              onChange={(shortcut) => {
-                setForm((current) => ({ ...current, shortcut }))
-              }}
-            />
+            <p className="form-hint">{t('shortcutSettings.workspaceHint')}</p>
           </div>
 
           {/* 软件选择 */}

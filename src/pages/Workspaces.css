@@ -298,3 +298,4 @@
   white-space: nowrap;
   flex-shrink: 0;
 }
+.workspace-header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }

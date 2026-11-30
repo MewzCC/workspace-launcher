@@ -18,6 +18,7 @@ function broadcastAi(channel, payload) {
 const MEMORY_TYPES = ['preference', 'project', 'person', 'habit', 'environment', 'task']
 const PROVIDERS = ['openai', 'deepseek', 'kimi', 'zhipu', 'custom']
 const petIdSchema = optional(str({ max: 200 }))
+const activeChats = new Map()
 
 // ai:saveConfig 允许的字段白名单（未知键一律剥离，防止借道写任意 settings）
 const aiConfigSchema = obj({
@@ -37,6 +38,8 @@ const aiConfigSchema = obj({
 
 // ai:chat 请求体（兼容旧版数组消息形式）
 const chatRequestSchema = obj({
+  requestId: optional(str({ min: 1, max: 100 })),
+  retryMessageId: optional(id()),
   conversationId: optional(id()),
   petModelId: petIdSchema,
   content: optional(str({ max: 12000 })),
@@ -96,16 +99,48 @@ const aiRoutes = [
     schema: [or(chatRequestSchema, legacyMessagesSchema)],
     handler: async (event, request) => {
       const sender = event.sender
-      const result = await aiService.chat(request, {
-        onDelta: (delta) => {
-          if (!sender.isDestroyed()) sender.send('ai:chatDelta', { delta })
-        },
-        onTool: (tool) => {
-          if (!sender.isDestroyed()) sender.send('ai:chatTool', tool)
+      if (sender.isDestroyed()) return { error: t('pet.chatStopped'), cancelled: true, retryable: false }
+      const requestId = request.requestId || require('node:crypto').randomUUID()
+      const key = `${sender.id}:${requestId}`
+      if (activeChats.has(key)) return { error: t('pet.chatBusy'), retryable: false }
+      const controller = new AbortController()
+      activeChats.set(key, controller)
+      const onDestroyed = () => controller.abort()
+      sender.once('destroyed', onDestroyed)
+      try {
+        const result = await aiService.chat(request, {
+          signal: controller.signal,
+          onDelta: (delta) => {
+            if (!controller.signal.aborted && !sender.isDestroyed()) sender.send('ai:chatDelta', { delta, requestId })
+          },
+          onTool: (tool) => {
+            if (!controller.signal.aborted && !sender.isDestroyed()) sender.send('ai:chatTool', { ...tool, requestId })
+          }
+        })
+        broadcastAi('ai:conversationChanged', { conversationId: result.conversation.id, petModelId: result.conversation.pet_model_id })
+        return result
+      } catch (error) {
+        return {
+          error: controller.signal.aborted ? t('pet.chatStopped') : error.message || String(error),
+          cancelled: controller.signal.aborted,
+          conversationId: error.conversationId,
+          retryMessageId: error.retryMessageId,
+          hasToolCalls: Boolean(error.hasToolCalls),
+          retryable: error.retryable !== false
         }
-      })
-      broadcastAi('ai:conversationChanged', { conversationId: result.conversation.id, petModelId: result.conversation.pet_model_id })
-      return result
+      } finally {
+        activeChats.delete(key)
+        sender.removeListener('destroyed', onDestroyed)
+      }
+    }
+  },
+  {
+    channel: 'ai:chat:cancel',
+    schema: [str({ min: 1, max: 100 })],
+    handler: (event, requestId) => {
+      const controller = activeChats.get(`${event.sender.id}:${requestId}`)
+      controller?.abort()
+      return { cancelled: Boolean(controller) }
     }
   },
   {
@@ -140,7 +175,8 @@ const aiRoutes = [
           height: size.height
         }
       } finally {
-        for (const win of petWindows) if (!win.isDestroyed()) win.showInactive()
+        const petService = require('../../services/petService.cjs')
+        for (const win of petWindows) if (!win.isDestroyed() && petService.canRestoreOverlay(win)) win.showInactive()
       }
     }
   },

@@ -40,12 +40,6 @@
 html.dark .pet-study-fields select { color-scheme: dark; }
 .pet-study-fields label > span { position: absolute; right: 10px; color: var(--brand-muted-foreground); font-size: 11px; }
 
-.pet-study-shortcut { display: grid; grid-template-columns: minmax(108px, 125px) minmax(0, 1fr); align-items: start; font-size: 12px; }
-.pet-study-shortcut > strong { padding-top: 12px; font-weight: 500; }
-.pet-study-shortcut .shortcut-hint { margin-bottom: 0; }
-.pet-study-shortcut .shortcut-recorder-content { overflow: visible; }
-.pet-study-shortcut .shortcut-key { flex: 0 0 auto; }
-
 .pet-study-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 16px; }
 .pet-study-stats span { padding: 10px 4px; color: var(--brand-muted-foreground); text-align: center; border: 1px solid color-mix(in srgb, var(--brand-primary) 8%, transparent); border-radius: 11px; background: color-mix(in srgb, var(--brand-primary) 8%, transparent); font-size: 10px; }
 .pet-study-stats b { display: block; color: var(--pet-ink); font-family: var(--brand-font-mono); font-size: clamp(17px, 2vw, 20px); font-variant-numeric: tabular-nums; }
@@ -121,9 +115,7 @@ html.dark .pet-study-fields select { color-scheme: dark; }
 }
 
 @container (max-width: 560px) {
-  .pet-study-fields label,
-  .pet-study-shortcut { grid-template-columns: 1fr; gap: 6px; }
-  .pet-study-shortcut > strong { padding-top: 0; }
+  .pet-study-fields label { grid-template-columns: 1fr; gap: 6px; }
   .pet-study-manual,
   .pet-study-ai { grid-template-columns: 1fr; }
   .pet-study-stats { grid-template-columns: repeat(2, 1fr); }

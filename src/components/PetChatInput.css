@@ -102,6 +102,14 @@ body.pet-chat-window-body::after { display: none; }
 }
 
 .pet-chat-input__send:disabled { opacity: .42; cursor: default; }
+.pet-chat-input .pet-chat-input__stop { color: var(--brand-state-error); background: color-mix(in srgb, var(--brand-state-error) 12%, var(--brand-background-elevated)); }
+.pet-chat-input__stop:disabled { opacity: .5; cursor: default; }
+.pet-chat-input__feedback { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 4px; font-size: 11px; }
+.pet-chat-input__feedback span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pet-chat-input__feedback[data-tone="error"] span { color: var(--brand-state-error); }
+.pet-chat-input__feedback[data-tone="info"] span { color: var(--brand-state-info); }
+.pet-chat-input .pet-chat-input__feedback button { width: auto; height: 26px; gap: 4px; padding: 0 7px; color: var(--brand-primary); background: var(--brand-muted); }
+.pet-chat-input__feedback button:disabled { opacity: .5; cursor: default; }
 
 .pet-chat-input .pet-chat-input__close {
   width: 26px;

@@ -128,7 +128,22 @@ export default {
     darkMode: 'Dark mode',
     version: 'Version'
   },
+  shortcutSettings: {
+    loading: 'Loading shortcuts…',
+    recordHint: 'Click and press a combination. Esc exits recording; clear to disable.',
+    title: 'Keyboard shortcuts', description: 'Manage all global shortcuts here. Click a field and press a combination to save, or clear to disable. Conflicts keep the previous binding.',
+    global: 'Desktop visibility', study: 'Study and mode switching', pet: 'Pet', studyScope: 'Study shortcuts are saved per pet and used by the active desktop study instance.',
+    workspaces: 'Launch workspaces', noWorkspaces: 'Create a workspace to assign its launch shortcut here.', launchWorkspace: 'Launch this workspace',
+    saved: 'Shortcut saved', cleared: 'Shortcut disabled', manage: 'Manage shortcuts', workspaceHint: 'Shortcuts are managed under Pet Settings → Keyboard shortcuts. Save this workspace before assigning one.'
+  },
   petCenter: {
+    visibilityShortcut: 'Pet and dialog visibility shortcut', visibilityShortcutDesc: 'One global shortcut shows or hides pets, chat inputs and reply bubbles together. With pets disabled, it opens dialogs only.',
+    visibilityShortcutHint: 'Default: Ctrl + Alt + P. Hiding keeps drafts and replies. Clear to disable.', visibilityShortcutSaved: 'Shortcut is active', visibilityShortcutCleared: 'Visibility shortcut disabled',
+    visibilityShortcutUnavailable: 'Shortcut unavailable. Choose another combination.', visibilityShortcutConflict: 'This combination controls pet and dialog visibility', toggleDesktopDialogs: 'Show / hide',
+    moveBubble: 'Move bubble', moveBubbleHint: 'Drag to move; arrow keys to adjust, Shift for larger steps', resetBubblePosition: 'Restore bubble following',
+    stopGeneration: 'Stop generating', stopping: 'Stopping…', chatStopped: 'Generation stopped', retryMessage: 'Retry the previous message', retry: 'Retry',
+    chatInterrupted: 'Reply interrupted',
+    retryToolWarning: 'The previous attempt included tool actions that may already have run. Retrying may repeat them. Continue?',
     desktopEnabled: 'Enable desktop companion', desktopEnabledDesc: 'Enable this companion’s desktop windows. Turning this off closes the pet, chat bar and speech bubble.',
     dialogOnly: 'Show chat only', dialogOnlyDesc: 'Hide the pet while keeping the chat bar and replies. Drag the handle, or focus it and use the arrow keys to move.',
     openDesktopChat: 'Open desktop chat', moveDesktopChat: 'Move chat (arrow keys; Shift for larger steps)',
@@ -200,7 +215,7 @@ export default {
   petStudy: {
     backToTop: 'Back to top',
     loading: 'Loading the study engine…', title: 'Pet Study Mode', modeCompanion: 'Companion', modeCompanionDesc: 'Keep normal click-to-chat behavior without card rotation', modeStudy: 'Vocabulary Study', modeStudyDesc: 'Rotate cards in bubbles; click means remembered', modeStealth: 'Stealth Study', modeStealthDesc: 'Low-distraction rotation with click or shortcut quick add',
-    targetLanguage: 'Target language', interval: 'Rotation interval', seconds: 'sec', shortcut: 'Quick-action shortcut', modeSwitchShortcut: 'Switch-mode shortcut', shortcutChecking: 'Checking shortcut…', shortcutDuplicate: 'Already used by workspace "{name}"', shortcutStudyConflict: 'Conflicts with the other study shortcut', shortcutOccupied: 'Shortcut is occupied by another program', shortcutInvalid: 'Invalid shortcut combination', shortcutSaved: 'Shortcut is available and saved', shortcutPlaceholder: 'Click and press a shortcut', shortcutRecording: 'Press a new shortcut, Esc to cancel', shortcutHint: 'Toggles quick add in Stealth mode; marks the current word mastered in Study mode', modeSwitchHint: 'Cycles through Companion, Vocabulary Study, and Stealth Study modes',
+    targetLanguage: 'Target language', interval: 'Rotation interval', seconds: 'sec', shortcut: 'Quick-action shortcut', modeSwitchShortcut: 'Switch-mode shortcut', shortcutChecking: 'Checking shortcut…', shortcutDuplicate: 'Already used by workspace "{name}"', shortcutStudyConflict: 'Conflicts with a study or pet visibility shortcut', shortcutOccupied: 'Shortcut is occupied by another program', shortcutInvalid: 'Invalid shortcut combination', shortcutSaved: 'Shortcut is available and saved', shortcutPlaceholder: 'Click and press a shortcut', shortcutRecording: 'Press a new shortcut, Esc to cancel', shortcutHint: 'Toggles quick add in Stealth mode; marks the current word mastered in Study mode', modeSwitchHint: 'Cycles through Companion, Vocabulary Study, and Stealth Study modes',
     statTerms: 'Terms', statDue: 'Due', statToday: 'Today', statMemory: 'Long-term', addTitle: 'Add & Generate', termPlaceholder: 'Enter a word or phrase', adding: 'AI completing…', addWithAi: 'Complete & add', defaultTopic: 'Everyday high-frequency vocabulary', topicPlaceholder: 'Topic for AI generation, e.g. Business English', generating: 'Generating…', generate: 'Generate 12', aiHint: 'AI uses the model configured in Pet Companion and generates content in the selected target language.', addedNotice: 'AI completed the entry and added it to the review queue', generatedNotice: 'AI created {count} {language} study cards',
     libraryTitle: 'Current Library', searchPlaceholder: 'Search {language} terms or Chinese meanings', searchAria: 'Search the selected language library', searching: 'Searching…', results: '{count} results', resetColumns: 'Reset columns', colTerm: 'Term', colPronunciation: 'Pronunciation', colMeaning: 'Chinese meaning', colState: 'State', colReview: 'Review', colActions: 'Actions', resizeColumn: 'Resize {column} column', tableCaption: '{language} study library', meaningMissing: 'Meaning pending', stateNew: 'New', stateDue: 'Due', stateLearning: 'Learning', stateMastered: 'Mastered',
     ratingAgainShort: 'A', ratingAgain: 'Again', ratingHardShort: 'H', ratingHard: 'Hard', ratingGoodShort: 'G', ratingGood: 'Known — remove from the review loop', ratingEasyShort: 'E', ratingEasy: 'Easy', deleteItem: 'Delete term "{term}"', emptyLibrary: 'No entries in this language yet. Add one or ask AI to create a set.', noResults: 'No matching term or Chinese meaning was found.', pagination: 'Library pagination', previousPage: 'Previous page', nextPage: 'Next page', pageStatus: 'Page {page} / {pages}'

@@ -143,7 +143,7 @@ export function Dashboard() {
       <section className="page-header greeting">
         <div className="page-header-left">
           <h1 className="page-title greeting-title">{greeting}</h1>
-          <p className="page-subtitle">{t('dashboard.subtitle')}</p>
+          <p className="page-subtitle greeting-subtitle">{t('dashboard.subtitle')}</p>
         </div>
         <div className="greeting-actions">
           <button

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { GripVertical, ImagePlus, Monitor, Send, X } from 'lucide-react'
+import { GripVertical, ImagePlus, Monitor, RefreshCw, Send, Square, X } from 'lucide-react'
 import { aiApi, petApi } from '../lib/ipc'
+import { useChatRequest } from '../hooks/useChatRequest'
 import { useT } from '../hooks/useT'
 import { MAX_CHAT_IMAGES, clipboardImageFiles, fileToChatImage } from '../lib/chatImages'
 import './PetChatInput.css'
@@ -14,7 +15,9 @@ function PetChatInput() {
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState([])
   const [conversation, setConversation] = useState(null)
-  const [chatting, setChatting] = useState(false)
+  const chatRequest = useChatRequest()
+  const { chatting, stopping, retryRequest } = chatRequest
+  const [retryFeedback, setRetryFeedback] = useState('')
   const [attachments, setAttachments] = useState([])
   const [imageBusy, setImageBusy] = useState(false)
   const [visionEnabled, setVisionEnabled] = useState(false)
@@ -45,6 +48,7 @@ function PetChatInput() {
   }
 
   const close = () => {
+    chatRequest.stop().catch(() => {})
     stopTypewriter()
     displayRef.current = ''
     setAttachments([])
@@ -58,16 +62,19 @@ function PetChatInput() {
       setMessages(result.messages || [])
     }).catch(() => {})
     loadConversation()
-    petApi.getConfig(instanceId).then(config => setDialogOnly(Boolean(config.settings.dialogOnly))).catch(() => {})
-    const unsubscribeConfig = petApi.onConfigChanged(config => setDialogOnly(Boolean(config.settings.dialogOnly)))
+    const updateMode = config => setDialogOnly(Boolean(config.settings.dialogOnly || config.settings.avatarVisible === false))
+    petApi.getConfig(instanceId).then(updateMode).catch(() => {})
+    const unsubscribeConfig = petApi.onConfigChanged(updateMode)
     aiApi.getConfig(instanceId)
       .then((config) => setVisionEnabled(config?.visionEnabled !== false))
       .catch(() => setVisionEnabled(false))
     const unsubscribe = aiApi.onConversationChanged((payload) => {
-      if (!payload?.petModelId || payload.petModelId === instanceId) loadConversation(payload?.conversationId)
+      if (!chatRequest.isActive() && (!payload?.petModelId || payload.petModelId === instanceId)) loadConversation(payload?.conversationId)
     })
     const unsubscribeDelta = typeof aiApi.onChatDelta === 'function'
-      ? aiApi.onChatDelta(({ delta }) => {
+      ? aiApi.onChatDelta((payload) => {
+          if (!chatRequest.acceptDelta(payload)) return
+          const { delta } = payload
           if (!delta) return
           streamBufferRef.current += delta
           startTypewriter()
@@ -86,8 +93,8 @@ function PetChatInput() {
 
   // 有附件时临时增高浮窗，发送或移除后恢复默认高度。
   useEffect(() => {
-    petApi.setChatHeight(attachments.length ? ATTACHMENT_HEIGHT : BASE_HEIGHT, instanceId).catch(() => {})
-  }, [attachments.length])
+    petApi.setChatHeight((attachments.length ? ATTACHMENT_HEIGHT : BASE_HEIGHT) + (retryRequest ? 36 : 0), instanceId).catch(() => {})
+  }, [attachments.length, retryRequest])
 
   const appendImages = async (files) => {
     const list = Array.from(files || []).slice(0, MAX_CHAT_IMAGES - attachments.length)
@@ -128,54 +135,58 @@ function PetChatInput() {
     }
   }
 
-  const send = async (event) => {
-    event.preventDefault()
-    const content = draft.trim()
-    const images = attachments
-    if ((!content && images.length === 0) || chatting || imageBusy) return
-    setMessages((items) => [...items, { role: 'user', content, images: images.length ? images : undefined }])
-    setDraft('')
-    setAttachments([])
-    setChatting(true)
+  const stopChat = () => {
+    stopTypewriter()
+    chatRequest.stop().catch(error => petApi.showBubble(error.message, undefined, instanceId).catch(() => {}))
+  }
+
+  const retryChat = () => {
+    if (!retryRequest || chatting) return
+    if (retryRequest.hasToolCalls && !window.confirm(t('petCenter.retryToolWarning'))) return
+    send(undefined, retryRequest)
+  }
+
+  const send = async (event, retry = null) => {
+    event?.preventDefault()
+    const request = retry || { conversationId: conversation?.id, content: draft.trim(), images: [...attachments], petModelId: instanceId }
+    const { content, images = [] } = request
+    if ((!content && images.length === 0) || chatRequest.isActive() || imageBusy) return
+    setDraft(value => !retry || value === content ? '' : value)
+    setAttachments(value => !retry || (value.length === images.length && value.every((image, index) => image === images[index])) ? [] : value)
+    setRetryFeedback('')
     stopTypewriter()
     displayRef.current = ''
     petApi.performAction({ state: 'working', duration: 12000 }, instanceId)
     petApi.showBubble(t('petCenter.bubbleThinking'), undefined, instanceId).catch(() => {})
     try {
-      const result = await aiApi.chat({
-        conversationId: conversation?.id,
-        content,
-        images: images.length ? images : undefined,
-        petModelId: instanceId
-      })
-      const response = String(result.text || '').trim()
-      setConversation(result.conversation)
+      const result = await chatRequest.run(request)
       stopTypewriter()
       displayRef.current = ''
-      const toolLog = Array.isArray(result.toolLog) ? result.toolLog : []
-      if (toolLog.length > 0) {
-        const toolSummary = toolLog
-          .map((item) => t('petCenter.toolCall', { tool: t(`petCenter.tool_${item.name}`) || item.name }))
-          .join('、')
-        setMessages((items) => [...items, { role: 'assistant', content: `🛠 ${toolSummary}`, tool: true }])
-      }
-      const snapshot = await aiApi.getConversation(result.conversation.id, instanceId)
-      setMessages(snapshot.messages || [])
+      const snapshot = await aiApi.getConversation(result.conversation.id, instanceId).catch(() => null)
+      if (!chatRequest.isMounted()) return
+      setConversation(snapshot?.conversation || result.conversation)
+      if (snapshot) setMessages(snapshot.messages || [])
       petApi.performAction({ state: 'wave', duration: 1800 }, instanceId)
-      if (response) await petApi.showBubble(response, undefined, instanceId)
+      if (result.text) await petApi.showBubble(result.text, undefined, instanceId).catch(() => {})
     } catch (error) {
-      const message = t('petCenter.aiConnectFailed', { message: error.message })
-      setMessages((items) => [...items.filter((item) => item.id), { role: 'assistant', content: message }])
-      petApi.performAction({ state: 'failed', duration: 2200 }, instanceId)
-      await petApi.showBubble(message, undefined, instanceId).catch(() => {})
+      stopTypewriter()
+      if (error.silent || !chatRequest.isMounted()) return
+      if (error.conversationId) setConversation(value => ({ ...value, id: error.conversationId }))
+      setDraft(value => value || content)
+      setAttachments(value => value.length ? value : images)
+      const message = error.cancelled ? t('petCenter.chatStopped') : t('petCenter.aiConnectFailed', { message: error.message })
+      setRetryFeedback(message)
+      petApi.performAction({ state: error.cancelled ? 'idle' : 'failed', duration: 2200 }, instanceId)
+      await petApi.showBubble(error.partialText || message, undefined, instanceId).catch(() => {})
     } finally {
-      setChatting(false)
-      setTimeout(() => inputRef.current?.focus(), 50)
+      chatRequest.finish()
+      if (chatRequest.isMounted()) inputRef.current?.focus()
     }
   }
 
   return (
     <form className="pet-chat-input" onSubmit={send}>
+      {retryRequest && <div className="pet-chat-input__feedback" data-tone={retryRequest.cancelled ? 'info' : 'error'} role={retryRequest.cancelled ? 'status' : 'alert'}><span title={retryFeedback}>{retryFeedback}</span><button type="button" disabled={chatting || imageBusy} onClick={retryChat} aria-label={t('petCenter.retryMessage')}><RefreshCw size={12} />{t('petCenter.retry')}</button></div>}
       {attachments.length > 0 && (
         <div className="pet-chat-input__attachments">
           {attachments.map((url, index) => (
@@ -256,9 +267,9 @@ function PetChatInput() {
           aria-label={t('petCenter.desktopChatPlaceholder')}
           maxLength={1000}
         />
-        <button className="pet-chat-input__send" type="submit" disabled={(!draft.trim() && attachments.length === 0) || chatting || imageBusy} aria-label={t('petCenter.send')}>
-          <Send size={15} />
-        </button>
+        {chatting
+          ? <button className="pet-chat-input__stop" type="button" disabled={stopping} onClick={stopChat} aria-label={t('petCenter.stopGeneration')} title={t(stopping ? 'petCenter.stopping' : 'petCenter.stopGeneration')}><Square size={15} /></button>
+          : <button className="pet-chat-input__send" type="submit" disabled={(!draft.trim() && attachments.length === 0) || imageBusy} aria-label={t('petCenter.send')}><Send size={15} /></button>}
         <button className="pet-chat-input__close" type="button" onClick={close} aria-label={t('common.close')}>
           <X size={14} />
         </button>

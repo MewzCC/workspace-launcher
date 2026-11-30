@@ -45,7 +45,7 @@ body.pet-bubble-window-body::after { display: none; }
 
 /* 气泡内 Markdown 适配：窄气泡中压缩标题/列表/代码 */
 .pet-floating-bubble .pet-bubble-md {
-  max-height: calc(var(--pet-bubble-max-height, 400px) - 20px);
+  max-height: calc(var(--pet-bubble-max-height, 400px) - 48px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -55,6 +55,14 @@ body.pet-bubble-window-body::after { display: none; }
   line-height: 1.62;
   opacity: 1;
 }
+
+.pet-floating-bubble__toolbar { display: flex; align-items: center; gap: 6px; height: 24px; margin-bottom: 4px; }
+.pet-floating-bubble__toolbar button { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 4px; border: 0; border-radius: 5px; background: transparent; color: var(--brand-muted-foreground); font: inherit; font-size: 11px; }
+.pet-floating-bubble__drag { flex: 1; cursor: grab; touch-action: none; user-select: none; }
+.pet-floating-bubble__drag:active { cursor: grabbing; }
+.pet-floating-bubble__reset { flex: 0 0 24px; justify-content: center; cursor: pointer; }
+.pet-floating-bubble__toolbar button:hover { color: var(--brand-foreground); background: color-mix(in srgb, var(--brand-primary) 10%, transparent); }
+.pet-floating-bubble__toolbar button:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
 
 html.dark .pet-floating-bubble,
 html:not(.light):not(.dark) .pet-floating-bubble {

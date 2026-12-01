@@ -38,6 +38,12 @@ async function findCachedRcedit() {
  * shortcuts and the unpacked executable consistently receive the app icon.
  */
 exports.default = async function afterPack(context) {
+  // Pet files are local data and must never enter a published application bundle.
+  for (const directory of ['models', path.join('resources', 'models')]) {
+    try { await fs.access(path.join(context.appOutDir, directory)) }
+    catch (error) { if (error.code === 'ENOENT') continue; throw error }
+    throw new Error(`Refusing to package pet resources: ${directory}`)
+  }
   if (context.electronPlatformName !== 'win32') return
 
   const rceditPath = await findCachedRcedit()

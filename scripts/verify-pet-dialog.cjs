@@ -221,5 +221,5 @@ app.whenReady().then(async () => {
     assert.equal(db.workspaceDao.get(legacyWorkspace.id).name, 'Renamed legacy binding', 'Unrelated edits remain possible for historical conflicting bindings')
     assert.equal(db.workspaceDao.get(legacyWorkspace.id).shortcut, 'Ctrl+Alt+W')
     console.log('PASS: local profiles, sizes, scrolling, real pointer/keyboard bubble dragging, grouped visibility, disabled-avatar dialogs, hidden streaming, retained drafts and atomic shortcut changes')
-  } finally { service.destroyPetWindow(); db.closeDb() }
+  } finally { service.destroyPetWindow() }
 }).then(() => app.exit(0)).catch(error => { console.error(error); app.exit(1) })

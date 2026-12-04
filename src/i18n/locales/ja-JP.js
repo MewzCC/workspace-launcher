@@ -129,9 +129,13 @@ export default {
     version: 'バージョン'
   },
   shortcutSettings: {
+    customTitle: 'カスタムショートカット', addCustom: 'ショートカットを追加', customHint: 'アプリ全体の設定です。追加後にメニューからイベントを選択します。追加した項目のみ表示し、空のキーは無効です。', customEmpty: 'ショートカットがありません。追加してイベントを選択してください。',
+    selectEvent: 'ショートカット {index} のイベント', customCombination: 'ショートカット {index} のキー', deleteCustom: 'ショートカット {index} を削除', customPet: 'ショートカット {index} の対象ペット', customWorkspace: 'ショートカット {index} の対象ワークスペース', currentStudyPet: '現在の学習ペット', chooseWorkspace: 'ワークスペースを選択',
+    group_application: 'アプリとページ', group_desktop: 'デスクトップ', group_study: '学習と復習', group_workspace: 'ワークスペース',
+    event_toggleMainWindow: 'LaunchPad の表示切替', event_openMainWindow: 'LaunchPad を開く', event_openSettings: '設定を開く', event_openPetCenter: 'ペット画面を開く', event_openDashboard: 'ダッシュボードを開く', event_openWorkspaces: 'ワークスペースを開く', event_openSoftware: 'ソフトウェア一覧を開く', event_openAutomation: '自動化を開く', event_openProcesses: 'プロセス管理を開く', event_openPerformance: '状態監視を開く', event_togglePetVisibility: 'ペットと会話の表示切替', event_launchWorkspace: 'ワークスペースを起動',
     loading: 'ショートカットを読み込み中…',
     recordHint: 'クリックしてキーを押すと保存。Esc で録画を終了、空にすると無効になります。',
-    title: 'ショートカット設定', description: 'グローバルキーをまとめて管理します。欄をクリックしてキーを押すと保存、空にすると無効になります。重複時は以前の設定を保持します。',
+    title: 'ショートカット設定', description: 'グローバルキーをまとめて管理します。欄をクリックしてキーを押すと保存、Esc で記録を終了、空にすると無効になります。重複時は以前の設定を保持します。',
     global: 'デスクトップ表示', study: '学習とモード切替', pet: '対象ペット', studyScope: '学習キーはペットごとに保存され、有効なデスクトップ学習インスタンスで使用されます。',
     workspaces: 'ワークスペース起動', noWorkspaces: 'ワークスペースを作成すると、ここで起動キーを設定できます。', launchWorkspace: 'このワークスペースを起動',
     saved: 'キーを保存しました', cleared: 'キーを無効にしました', manage: 'ショートカット設定へ', workspaceHint: 'ペット設定 → ショートカット設定で管理します。先にワークスペースを保存してください。'
@@ -213,6 +217,12 @@ export default {
     animation: { idle: '待機', walkRight: '右へ移動', walkLeft: '左へ移動', wave: '手を振る', jump: 'ジャンプ', failed: '失敗', waiting: '入力待ち', working: '作業中', review: '確認' }
   },
   petStudy: {
+    feedbackRecordedCompact: '評価：{rating}',
+    progressTitle: '学習の進捗', recentReviews: '直近 7 日間の復習評価', reviewCountUnit: '回数', masterySummary: '{total} 語中 {mastered} 語を習得', dueSummary: '復習待ち {count}',
+    progress_mastered: '習得済み', progress_learning: '学習中', progress_new: '未学習', currentCarousel: '現在の単語', noCurrentWord: '次の単語を待っています', nextIn: '{seconds} 秒後に切替',
+    carouselInactive: 'デスクトップ学習は停止中', carouselPaused: '自動切替を一時停止中', carouselRunning: '自動切替中', pauseCarousel: '一時停止', resumeCarousel: '再開',
+    feedbackRecorded: '「{term}」の評価：{rating}', feedbackStale: '単語が切り替わりました。評価は送信されていません。現在の単語を評価してください。',
+    action_reviewAgain: '忘れた', action_reviewHard: '難しい', action_reviewGood: '覚えた', action_reviewEasy: '簡単', action_next: '次の単語', action_togglePause: '自動切替の停止 / 再開', action_quickAdd: '単語を追加', action_switchMode: '学習モードを切替',
     backToTop: '先頭に戻る',
     loading: '学習エンジンを読み込み中…', title: 'ペット学習モード', modeCompanion: 'ペットモード', modeCompanionDesc: '通常のクリック会話を保持します', modeStudy: '単語学習', modeStudyDesc: '吹き出しでカードを表示し、クリックで記憶済みにします', modeStealth: 'ステルス学習', modeStealthDesc: '低干渉の表示とショートカット追加',
     targetLanguage: '対象言語', interval: '表示間隔', seconds: '秒', shortcut: 'クイック操作キー', modeSwitchShortcut: 'モード切替キー', shortcutChecking: 'キーを確認中…', shortcutDuplicate: 'ワークスペース「{name}」で使用中です', shortcutStudyConflict: '学習またはペット表示切替キーと重複しています', shortcutOccupied: '他のプログラムが使用中です', shortcutInvalid: '無効なキーです', shortcutSaved: 'キーを保存しました', shortcutPlaceholder: 'クリックしてキーを押す', shortcutRecording: '新しいキーを押す。Esc で取消', shortcutHint: 'ステルス学習では追加画面を開閉し、単語学習では現在の語を習得済みにします', modeSwitchHint: 'ペット・単語学習・ステルス学習を順番に切り替えます',
@@ -565,6 +575,11 @@ export default {
     updateHistoryDesc: 'すべてのリリースを表示し、旧バージョンのインストーラーをダウンロードしてロールバックできます。',
     updateHistoryLoading: 'リリースを読み込み中…',
     updateHistoryEmpty: 'リリースがありません',
+    updateHistorySearch: '過去のバージョンを検索',
+    updateHistorySearchPlaceholder: 'バージョン、更新内容、公開日で検索…',
+    updateHistoryClearSearch: '履歴検索をクリア',
+    updateHistoryResults: '{total} 件中 {count} 件を表示',
+    updateHistoryNoResults: '「{query}」に一致する履歴はありません',
     updateHistoryCurrent: '現在のバージョン',
     updateHistoryDownload: '旧バージョンをダウンロード',
     updateUpToDate: '最新バージョンを使用しています',

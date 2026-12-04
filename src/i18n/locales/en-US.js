@@ -129,9 +129,13 @@ export default {
     version: 'Version'
   },
   shortcutSettings: {
+    customTitle: 'Custom shortcuts', addCustom: 'Add shortcut', customHint: 'App-wide settings. Add a shortcut and select an event from the menu. Only added entries are shown; empty combinations are disabled.', customEmpty: 'No custom shortcuts. Add one and choose an event.',
+    selectEvent: 'Event for shortcut {index}', customCombination: 'Combination for shortcut {index}', deleteCustom: 'Delete shortcut {index}', customPet: 'Target pet for shortcut {index}', customWorkspace: 'Target workspace for shortcut {index}', currentStudyPet: 'Current study pet', chooseWorkspace: 'Choose a workspace',
+    group_application: 'App and pages', group_desktop: 'Desktop companion', group_study: 'Study and review', group_workspace: 'Workspaces',
+    event_toggleMainWindow: 'Show / hide LaunchPad', event_openMainWindow: 'Open LaunchPad', event_openSettings: 'Open settings', event_openPetCenter: 'Open Pet Workbench', event_openDashboard: 'Open dashboard', event_openWorkspaces: 'Open workspaces', event_openSoftware: 'Open software library', event_openAutomation: 'Open automation', event_openProcesses: 'Open processes', event_openPerformance: 'Open performance monitor', event_togglePetVisibility: 'Show / hide pet and dialogs', event_launchWorkspace: 'Launch a workspace',
     loading: 'Loading shortcuts…',
     recordHint: 'Click and press a combination. Esc exits recording; clear to disable.',
-    title: 'Keyboard shortcuts', description: 'Manage all global shortcuts here. Click a field and press a combination to save, or clear to disable. Conflicts keep the previous binding.',
+    title: 'Keyboard shortcuts', description: 'Manage all global shortcuts here. Click a field and press a combination to save. Esc exits recording; clear to disable. Conflicts keep the previous binding.',
     global: 'Desktop visibility', study: 'Study and mode switching', pet: 'Pet', studyScope: 'Study shortcuts are saved per pet and used by the active desktop study instance.',
     workspaces: 'Launch workspaces', noWorkspaces: 'Create a workspace to assign its launch shortcut here.', launchWorkspace: 'Launch this workspace',
     saved: 'Shortcut saved', cleared: 'Shortcut disabled', manage: 'Manage shortcuts', workspaceHint: 'Shortcuts are managed under Pet Settings → Keyboard shortcuts. Save this workspace before assigning one.'
@@ -213,6 +217,12 @@ export default {
     animation: { idle: 'Idle', walkRight: 'Walk right', walkLeft: 'Walk left', wave: 'Wave', jump: 'Jump', failed: 'Failed', waiting: 'Waiting', working: 'Working', review: 'Review' }
   },
   petStudy: {
+    feedbackRecordedCompact: 'Recorded: {rating}',
+    progressTitle: 'Learning progress', recentReviews: 'Review feedback · last 7 days', reviewCountUnit: 'Reviews', masterySummary: '{mastered} / {total} terms mastered', dueSummary: '{count} due',
+    progress_mastered: 'Mastered', progress_learning: 'Learning', progress_new: 'New', currentCarousel: 'Current carousel term', noCurrentWord: 'Waiting for the next term', nextIn: 'Next in {seconds}s',
+    carouselInactive: 'Desktop study is inactive', carouselPaused: 'Carousel paused', carouselRunning: 'Carousel running', pauseCarousel: 'Pause', resumeCarousel: 'Resume',
+    feedbackRecorded: '“{term}”: {rating} recorded', feedbackStale: 'The term changed. No feedback was submitted; rate the current term.',
+    action_reviewAgain: 'Forgot', action_reviewHard: 'Hard', action_reviewGood: 'Remembered', action_reviewEasy: 'Easy', action_next: 'Next term', action_togglePause: 'Pause / resume carousel', action_quickAdd: 'Quick add term', action_switchMode: 'Switch study mode',
     backToTop: 'Back to top',
     loading: 'Loading the study engine…', title: 'Pet Study Mode', modeCompanion: 'Companion', modeCompanionDesc: 'Keep normal click-to-chat behavior without card rotation', modeStudy: 'Vocabulary Study', modeStudyDesc: 'Rotate cards in bubbles; click means remembered', modeStealth: 'Stealth Study', modeStealthDesc: 'Low-distraction rotation with click or shortcut quick add',
     targetLanguage: 'Target language', interval: 'Rotation interval', seconds: 'sec', shortcut: 'Quick-action shortcut', modeSwitchShortcut: 'Switch-mode shortcut', shortcutChecking: 'Checking shortcut…', shortcutDuplicate: 'Already used by workspace "{name}"', shortcutStudyConflict: 'Conflicts with a study or pet visibility shortcut', shortcutOccupied: 'Shortcut is occupied by another program', shortcutInvalid: 'Invalid shortcut combination', shortcutSaved: 'Shortcut is available and saved', shortcutPlaceholder: 'Click and press a shortcut', shortcutRecording: 'Press a new shortcut, Esc to cancel', shortcutHint: 'Toggles quick add in Stealth mode; marks the current word mastered in Study mode', modeSwitchHint: 'Cycles through Companion, Vocabulary Study, and Stealth Study modes',
@@ -565,6 +575,11 @@ export default {
     updateHistoryDesc: 'Browse all releases and download older installers to roll back.',
     updateHistoryLoading: 'Loading releases…',
     updateHistoryEmpty: 'No releases yet',
+    updateHistorySearch: 'Search release history',
+    updateHistorySearchPlaceholder: 'Search versions, changes or release dates…',
+    updateHistoryClearSearch: 'Clear history search',
+    updateHistoryResults: 'Showing {count} of {total} versions',
+    updateHistoryNoResults: 'No releases match “{query}”',
     updateHistoryCurrent: 'Current version',
     updateHistoryDownload: 'Download old version',
     updateUpToDate: 'You are up to date',

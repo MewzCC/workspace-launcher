@@ -156,7 +156,7 @@ function remove(itemId, petModelId) {
 }
 
 function stats(petModelId, language) {
-  const id = String(petModelId), lang = String(language || 'en').toLowerCase(), now = Date.now(), day = now - 86400000
+  const id = String(petModelId), lang = String(language || 'en').toLowerCase(), now = Date.now(), day = new Date(new Date().setHours(0, 0, 0, 0)).getTime()
   const cards = getDb().prepare(`SELECT COUNT(*) total,SUM(c.state='new') new_count,SUM(c.state<>'new' AND c.state<>'mastered' AND c.due_at<=?) due_count,SUM(c.state IN ('review','mastered')) review_count
     FROM pet_study_cards c JOIN pet_study_items i ON i.id=c.item_id WHERE c.pet_model_id=? AND i.language=?`).get(now, id, lang)
   const today = getDb().prepare(`SELECT COUNT(*) count FROM pet_study_reviews r JOIN pet_study_items i ON i.id=r.item_id
@@ -164,4 +164,27 @@ function stats(petModelId, language) {
   return { total: cards.total || 0, new: cards.new_count || 0, due: cards.due_count || 0, learning: cards.review_count || 0, reviewedToday: today || 0 }
 }
 
-module.exports = { add, seedEnglish, get, list, search, next, saveReview, remove, stats }
+function progress(petModelId, language) {
+  const id = String(petModelId), lang = String(language || 'en').toLowerCase()
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const dateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today); date.setDate(date.getDate() - 6 + index)
+    return { date: dateKey(date), ratings: [0, 0, 0, 0], total: 0 }
+  })
+  const states = getDb().prepare(`SELECT c.state,COUNT(*) count FROM pet_study_cards c JOIN pet_study_items i ON i.id=c.item_id
+    WHERE c.pet_model_id=? AND i.language=? GROUP BY c.state`).all(id, lang)
+  const rows = getDb().prepare(`SELECT date(r.reviewed_at/1000,'unixepoch','localtime') day,r.rating,COUNT(*) count
+    FROM pet_study_reviews r JOIN pet_study_items i ON i.id=r.item_id
+    WHERE r.pet_model_id=? AND i.language=? AND r.reviewed_at>=? GROUP BY day,r.rating`).all(id, lang, new Date(today.getFullYear(), today.getMonth(), today.getDate()-6).getTime())
+  for (const row of rows) {
+    const day = days.find(item => item.date === row.day)
+    if (day && row.rating >= 1 && row.rating <= 4) { day.ratings[row.rating-1] = row.count; day.total += row.count }
+  }
+  const total = states.reduce((sum, item) => sum + item.count, 0)
+  const mastered = states.find(item => item.state === 'mastered')?.count || 0
+  const fresh = states.find(item => item.state === 'new')?.count || 0
+  return { total, mastered, new: fresh, learning: total - mastered - fresh, masteryPercent: total ? Math.round(mastered / total * 100) : 0, days }
+}
+
+module.exports = { add, seedEnglish, get, list, search, next, saveReview, remove, stats, progress }

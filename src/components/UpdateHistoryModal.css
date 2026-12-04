@@ -1,5 +1,19 @@
 /* 更新日志弹窗样式 */
 
+.update-history-modal { max-width: 760px; overflow: hidden; }
+.update-history-modal .modal-header { flex-shrink: 0; }
+.update-history-body { min-height: 0; overscroll-behavior: contain; }
+.update-history-toolbar { position: sticky; top: 0; z-index: 1; padding: 10px 0 12px; margin-bottom: 4px; background: var(--brand-popover); }
+.update-history-search { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 42px; padding: 0 11px; border: 1px solid var(--brand-border); border-radius: var(--brand-radius-md); background: var(--brand-input); color: var(--brand-muted-foreground); }
+.update-history-search:focus-within { border-color: var(--brand-primary); box-shadow: 0 0 0 2px var(--brand-ring); }
+.update-history-search > svg { flex-shrink: 0; }
+.update-history-search input { width: 100%; min-width: 0; padding: 10px 0; border: 0; outline: none; background: transparent; color: var(--brand-foreground); font: inherit; font-size: 13px; }
+.update-history-search input::-webkit-search-cancel-button { display: none; }
+.update-history-search button { display: grid; flex-shrink: 0; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--brand-muted-foreground); cursor: pointer; }
+.update-history-search button:hover { background: var(--brand-muted); color: var(--brand-foreground); }
+.update-history-search button:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+.update-history-count { margin: 8px 0 0; color: var(--brand-muted-foreground); font-size: 11px; }
+
 .update-history-intro {
   margin: 0 0 14px;
   color: var(--brand-muted-foreground);
@@ -36,6 +50,7 @@
 }
 
 .update-history-item {
+  min-width: 0;
   padding: 14px;
   background: var(--brand-muted);
   border: 1px solid var(--brand-border);
@@ -46,6 +61,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 10px;
 }
 
@@ -57,8 +73,11 @@
   color: var(--brand-foreground);
   font-size: 14px;
   font-weight: 650;
-  flex: 1;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
 }
+
+.update-history-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 
 .update-history-version svg {
   color: var(--brand-primary);
@@ -83,8 +102,18 @@
 }
 
 .update-history-notes {
-  max-height: 260px;
   padding-top: 10px;
-  overflow-y: auto;
+  overflow: visible;
+  overflow-wrap: anywhere;
   border-top: 1px dashed var(--brand-border);
+}
+
+.update-history-notes pre { white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; }
+.update-history-notes table { width: 100%; table-layout: fixed; }
+
+@media (max-width: 520px) {
+  .update-history-modal .modal-header { padding: 14px 16px; }
+  .update-history-body { padding: 16px; }
+  .update-history-item { padding: 12px; }
+  .update-history-version { flex-basis: 100%; }
 }

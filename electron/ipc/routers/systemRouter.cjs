@@ -19,6 +19,7 @@ function broadcastTheme(theme) {
 }
 
 const systemRoutes = [
+  { channel: 'app:navigationReady', kind: 'on', schema: [], handler: event => require('../../services/windowNavigation.cjs').ready(event.sender) },
   { channel: 'system:getPreferences', schema: [], handler: () => systemPreferences.getPreferences() },
   {
     channel: 'system:setOpenAtLogin',

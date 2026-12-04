@@ -8,7 +8,7 @@ import Modal from './components/Modal'
 import GlowButton from './components/ui/GlowButton'
 import { useStore } from './store/useStore'
 import { useT } from './hooks/useT'
-import { workspaceApi, softwareApi, onLaunchProgress, updateApi, diagnosticsApi, systemApi, onUpdateStatus, onNavigate } from './lib/ipc'
+import { workspaceApi, softwareApi, onLaunchProgress, updateApi, diagnosticsApi, systemApi, onUpdateStatus, onNavigate, navigationReady } from './lib/ipc'
 import { renderMarkdown } from './lib/markdown'
 
 function App() {
@@ -36,7 +36,7 @@ function App() {
       .catch((err) => console.error('初始化数据加载失败:', err))
   }, [])
 
-  useEffect(() => onNavigate((view) => setCurrentView(view)), [setCurrentView])
+  useEffect(() => { const unsubscribe = onNavigate(view => setCurrentView(view)); navigationReady(); return unsubscribe }, [setCurrentView])
 
   useEffect(() => {
     // 初始同步主题到主进程，使原生菜单栏/标题栏跟随应用主题

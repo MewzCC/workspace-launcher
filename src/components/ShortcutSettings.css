@@ -1,4 +1,7 @@
 .shortcut-settings { display: grid; gap: 18px; min-width: 0; }
+.shortcut-settings select { color-scheme: dark; }
+html.light .shortcut-settings select { color-scheme: light; }
+.shortcut-settings option, .shortcut-settings optgroup { color: var(--brand-foreground); background: var(--brand-card-solid); }
 .shortcut-settings__intro { margin: 10px 0 18px; color: var(--brand-muted-foreground); font-size: 12px; line-height: 1.7; }
 .shortcut-settings__group-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .shortcut-settings__group-title h3 { margin: 0; font-size: 14px; }
@@ -13,3 +16,13 @@
 .shortcut-settings__row.pet-visibility-shortcut { padding-bottom: 0; border-bottom: 0; }
 @media (max-width: 1200px) { .shortcut-settings__row { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 @media (max-width: 600px) { .shortcut-settings__group-title label { width: 100%; } .shortcut-settings__group-title select { flex: 1; max-width: 100%; min-width: 0; } }
+.custom-shortcut-editor__row { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(0, 1.5fr) 32px; align-items: start; gap: 10px; padding-bottom: 12px; }
+.custom-shortcut-editor__event select { width: 100%; min-width: 0; min-height: 42px; padding: 8px; border: 1px solid var(--pet-line); border-radius: 8px; background: var(--brand-input); color: var(--brand-foreground); }
+.custom-shortcut-editor__delete { display: grid; place-items: center; width: 32px; height: 42px; color: var(--brand-muted-foreground); border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
+.custom-shortcut-editor__delete:hover { color: var(--brand-state-error); background: color-mix(in srgb, var(--brand-state-error) 10%, transparent); }
+.custom-shortcut-editor__status { min-height: 18px; margin: 0; font-size: 11px; color: var(--brand-muted-foreground); }
+.custom-shortcut-editor__status[data-tone="error"] { color: var(--brand-state-error); }
+.custom-shortcut-editor__status[data-tone="valid"] { color: var(--brand-state-success); }
+@media (max-width: 750px) { .custom-shortcut-editor__row { grid-template-columns: minmax(0, 1fr) 32px; } .custom-shortcut-editor__event { grid-column: 1; } .custom-shortcut-editor__row > .shortcut-field { grid-column: 1 / -1; grid-row: 2; } .custom-shortcut-editor__delete { grid-column: 2; grid-row: 1; } }
+
+.custom-shortcut-editor__event { display: grid; gap: 7px; min-width: 0; }

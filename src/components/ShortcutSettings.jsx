@@ -7,6 +7,7 @@ import { notify } from '../store/useToastStore'
 import ShortcutInput from './ShortcutInput'
 import GlowButton from './ui/GlowButton'
 import './ShortcutSettings.css'
+import CustomShortcutEditor from './CustomShortcutEditor'
 
 function ShortcutRow({ title, description, value, onSave, initialError = '', className = '' }) {
   const t = useT()
@@ -28,7 +29,7 @@ function ShortcutRow({ title, description, value, onSave, initialError = '', cla
   }
   return <div className={`shortcut-settings__row ${className}`}>
     <div className="shortcut-settings__label"><strong>{title}</strong><p>{description}</p></div>
-    <ShortcutInput value={draft} onChange={change} validationStatus={result.status} validationMessage={result.message} ariaLabel={title} hint={t('shortcutSettings.recordHint')} />
+    <ShortcutInput value={draft} onChange={change} validationStatus={result.status} validationMessage={result.message} ariaLabel={title} hint="" />
   </div>
 }
 
@@ -42,8 +43,8 @@ export default function ShortcutSettings({ instanceId, models }) {
   const [studyError, setStudyError] = useState('')
   useEffect(() => {
     let active = true
-    Promise.all([petApi.getConfig(instanceId), workspaceApi.list(), shortcutApi.status()]).then(([config, workspaces, statuses]) => {
-      if (active) setData({ visibility: config.settings.visibilityShortcut, workspaces, statuses })
+    Promise.all([petApi.getConfig(instanceId), workspaceApi.list(), shortcutApi.status(), shortcutApi.getCustom()]).then(([config, workspaces, statuses, custom]) => {
+      if (active) setData({ visibility: config.settings.visibilityShortcut, workspaces, statuses, custom })
     }).catch(error => { if (active) setLoadError(error.message) })
     return () => { active = false }
   }, [instanceId])
@@ -86,6 +87,9 @@ export default function ShortcutSettings({ instanceId, models }) {
       <div className="shortcut-settings__group-title"><h3>{t('shortcutSettings.workspaces')}</h3></div>
       {data.workspaces.length === 0 && <p className="shortcut-settings__intro">{t('shortcutSettings.noWorkspaces')}</p>}
       {data.workspaces.map(workspace => <ShortcutRow key={workspace.id} title={workspace.name} description={t('shortcutSettings.launchWorkspace')} value={workspace.shortcut} onSave={value => saveWorkspace(workspace.id, value)} initialError={workspace.shortcut && !data.statuses.find(status => status.workspaceId === workspace.id)?.registered ? t('petCenter.visibilityShortcutUnavailable') : ''} />)}
+    </section>
+    <section className="pet-settings-card shortcut-settings__custom">
+      <CustomShortcutEditor initialItems={data.custom} models={models} workspaces={data.workspaces} />
     </section>
   </div>
 }

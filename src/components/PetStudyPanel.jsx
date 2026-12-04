@@ -6,6 +6,7 @@ import { useT } from '../hooks/useT'
 import { useStore } from '../store/useStore'
 import GlowButton from './ui/GlowButton'
 import ResizableTable from './ui/ResizableTable'
+import StudyProgress from './StudyProgress'
 import './PetStudyPanel.css'
 
 const MODES = [
@@ -31,6 +32,9 @@ export default function PetStudyPanel({ instanceId, onOpenShortcuts }) {
   const animationsEnabled = useStore((state) => state.animationsEnabled)
   const searchRequestRef = useRef(0)
   const [data, setData] = useState(null)
+  const currentInstance = useRef(instanceId)
+  const stateVersion = useRef(0)
+  currentInstance.current = instanceId
   const [term, setTerm] = useState('')
   const [adding, setAdding] = useState(false)
   const [topic, setTopic] = useState(t('petStudy.defaultTopic'))
@@ -49,15 +53,24 @@ export default function PetStudyPanel({ instanceId, onOpenShortcuts }) {
     return Math.max(0, scroll.scrollTop + table.getBoundingClientRect().top - scroll.getBoundingClientRect().top - scroll.clientTop)
   }
 
-  const load = () => petApi.studyGet(instanceId).then((next) => {
+  const load = () => {
+    const version = stateVersion.current
+    return petApi.studyGet(instanceId).then((next) => {
+    if (currentInstance.current !== instanceId || stateVersion.current !== version) return
     setData(next)
     setLibraryVersion((value) => value + 1)
   }).catch((error) => notify.error(error.message))
+  }
 
   useEffect(() => {
     load()
     const unsubscribe = petApi.onStudyChanged((payload) => {
-      if (!payload?.petModelId || payload.petModelId === instanceId) load()
+      if (currentInstance.current !== instanceId) return
+      if (!payload?.petModelId || payload.petModelId === instanceId) {
+        stateVersion.current += 1
+        setData(current => ({ ...current, ...payload }))
+        if (payload?.libraryChanged) setLibraryVersion(value => value + 1)
+      }
     })
     return unsubscribe
   }, [instanceId])
@@ -178,6 +191,7 @@ export default function PetStudyPanel({ instanceId, onOpenShortcuts }) {
         <form onSubmit={add} className="pet-study-manual"><input value={term} onChange={(event) => setTerm(event.target.value)} placeholder={t('petStudy.termPlaceholder')} /><GlowButton type="submit" size="sm" disabled={adding || !term.trim()}><Plus size={15} /> {adding ? t('petStudy.adding') : t('petStudy.addWithAi')}</GlowButton></form>
         <div className="pet-study-ai"><input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder={t('petStudy.topicPlaceholder')} /><GlowButton type="button" size="sm" onClick={generate} disabled={generating}><Sparkles size={15} /> {generating ? t('petStudy.generating') : t('petStudy.generate')}</GlowButton></div>
         <p className="pet-study-hint">{t('petStudy.aiHint')}</p>
+        <StudyProgress instanceId={instanceId} data={data} />
       </section>
 
       <section className="pet-settings-card pet-study-library">

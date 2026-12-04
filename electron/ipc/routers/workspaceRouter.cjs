@@ -4,6 +4,7 @@ const processManager = require('../../services/processManager.cjs')
 const shortcutService = require('../../services/shortcutService.cjs')
 const trayService = require('../../services/trayService.cjs')
 const { workspaceDao } = require('../../db/index.cjs')
+const petStudyService = require('../../services/petStudyService.cjs')
 const { t } = require('../../i18n.cjs')
 const { str, id, num, bool, oneOf, optional, obj, arr } = require('../validate.cjs')
 
@@ -38,6 +39,9 @@ function shortcutError(validation) {
 }
 
 const workspaceRoutes = [
+  { channel: 'shortcut:custom:get', schema: [], handler: () => petStudyService.getCustomShortcuts() },
+  { channel: 'shortcut:custom:set', schema: [arr(obj({ id: str({ min: 1, max: 64 }), action: oneOf(petStudyService.CUSTOM_ACTIONS), accelerator: str({ max: 80 }), targetId: optional(str({ max: 200 })) }), { max: 32 })], handler: (_event, items) => petStudyService.setCustomShortcuts(items) },
+  { channel: 'shortcut:recording', kind: 'on', schema: [bool()], handler: (event, value) => require('../../services/shortcutRecording.cjs').set(event.sender, value) },
   { channel: 'workspace:list', schema: [], handler: () => workspaceDao.list() },
   { channel: 'workspace:get', schema: [id()], handler: (_e, workspaceId) => workspaceDao.get(workspaceId) },
   {
@@ -89,6 +93,7 @@ const workspaceRoutes = [
     schema: [id()],
     handler: (_e, workspaceId) => {
       const result = workspaceDao.remove(workspaceId)
+      petStudyService.removeTargetShortcuts('workspace', workspaceId)
       trayService.refreshTrayMenu()
       shortcutService.syncShortcuts()
       return result

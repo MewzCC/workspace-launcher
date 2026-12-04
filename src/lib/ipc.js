@@ -4,6 +4,7 @@
 const api = window.api
 
 export const appVersion = api.version || '0.0.0'
+export const navigationReady = () => api.navigationReady?.()
 
 async function unwrap(result) {
   const value = await result
@@ -25,6 +26,9 @@ export const workspaceApi = {
 }
 
 export const shortcutApi = {
+  getCustom: () => unwrap(api.shortcut.getCustom()),
+  setCustom: (items) => unwrap(api.shortcut.setCustom(items)),
+  setRecording: (value) => api.shortcut?.setRecording?.(value),
   update: (workspaceId, accelerator) => unwrap(api.shortcut.update(workspaceId, accelerator)),
   status: () => unwrap(api.shortcut.status()),
   validate: (accelerator, workspaceId) =>
@@ -196,6 +200,7 @@ export const petApi = {
   getInteractionMemories: (petAId, petBId) => unwrap(api.pet.getInteractionMemories(petAId, petBId)),
   clearInteractionMemories: (petAId, petBId) => unwrap(api.pet.clearInteractionMemories(petAId, petBId)),
   studyGet: (instanceId) => unwrap(api.pet.studyGet(instanceId)),
+  studyAction: (action, instanceId, token) => unwrap(api.pet.studyAction(instanceId, action, token)),
   studyUpdateSettings: (settings, instanceId) => unwrap(api.pet.studyUpdateSettings(instanceId, settings)),
   studyAdd: (entry, instanceId) => unwrap(api.pet.studyAdd(instanceId, entry)),
   studyAddWithAI: (request, instanceId) => unwrap(api.pet.studyAddWithAI(instanceId, request)),

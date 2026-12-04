@@ -7,6 +7,7 @@ const updateService = require('./services/updateService.cjs')
 const systemPreferences = require('./services/systemPreferences.cjs')
 const crashLogger = require('./services/crashLogger.cjs')
 const petService = require('./services/petService.cjs')
+const windowNavigation = require('./services/windowNavigation.cjs')
 const { applyNativeTheme } = require('./ipc/routers/systemRouter.cjs')
 const { t } = require('./i18n.cjs')
 
@@ -24,13 +25,15 @@ function getAppIconPath() {
 
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
-    createWindow({ startHidden: false })
-    return
+    return createWindow({ startHidden: false })
   }
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
+  return mainWindow
 }
+
+function openMainView(view) { windowNavigation.request(showMainWindow().webContents, view) }
 
 function toggleMainWindow() {
   if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
@@ -61,6 +64,7 @@ function createWindow({ startHidden = false } = {}) {
     }
   })
   mainWindow = win
+  win.webContents.on('did-start-loading', () => windowNavigation.loading(win.webContents))
   crashLogger.attachWindow(win)
 
   win.once('ready-to-show', () => {
@@ -121,10 +125,10 @@ if (!gotSingleInstanceLock) {
     updateService.start()
     petService.init({
       showWindow: showMainWindow,
+      toggleWindow: toggleMainWindow,
+      openView: openMainView,
       openPetCenter: () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('app:navigate', 'pet-center')
-        }
+        openMainView('pet-center')
       }
     })
 

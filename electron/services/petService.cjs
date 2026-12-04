@@ -20,6 +20,7 @@ const instances = new Map()
 let callbacks
 let interactionService = interactionModule
 let overlaysHidden = false
+let lastPetEnabled = null
 
 function model(id) {
   const value = petModelService.getRuntimeModel(id)
@@ -220,7 +221,7 @@ class PetInstance {
   resumeBubble() {
     clearTimeout(this.bubbleTimer)
     this.bubbleTimer = null
-    if (this.hidden || this.bubbleDragOffset || !this.bubbleWindow || !this.bubbleRemaining) return
+    if (this.hidden || this.bubbleDragOffset || !this.bubbleWindow || !this.bubbleRemaining || this.bubblePayload?.study?.paused) return
     this.bubbleDeadline = Date.now() + this.bubbleRemaining
     this.bubbleTimer = setTimeout(() => {
       this.bubbleTimer = null
@@ -240,7 +241,7 @@ class PetInstance {
     this.dialogFallback = !settingsDao.get('petEnabled') || !activeIds().includes(this.id)
     if (!this.isDialogOnly()) this.show()
     this.setChat(true)
-    if (!this.bubbleWindow || this.bubbleWindow.isDestroyed()) this.bubble(this.bubblePayload?.text || t('pet.dialogReady'))
+    if (!this.bubbleWindow || this.bubbleWindow.isDestroyed()) this.bubble(this.bubblePayload?.text || t('pet.dialogReady'), undefined, this.bubblePayload?.study)
     else { this.bubbleWindow.showInactive(); this.resumeBubble() }
     if (this.quickAddWindow && !this.quickAddWindow.isDestroyed()) this.quickAddWindow.showInactive()
     this.refresh()
@@ -333,13 +334,13 @@ class PetInstance {
     this.positionOverlays()
     return { height: value }
   }
-  bubbleAppearance() {
+  bubbleAppearance(study = this.bubblePayload?.study) {
     const p = profile(this.id)
     const position = this.bubblePosition || this.petBounds || this.position()
     const { workArea } = screen.getDisplayNearestPoint(position)
     return {
       width: Math.max(1, Math.min(p.bubbleWidth, workArea.width - 12)),
-      maxHeight: Math.max(1, Math.min(p.bubbleMaxHeight, workArea.height - 12))
+      maxHeight: Math.max(1, Math.min(study ? Math.max(180, p.bubbleMaxHeight) : p.bubbleMaxHeight, workArea.height - 12))
     }
   }
   chatWidth() { return this.isDialogOnly() ? this.bubbleAppearance().width + 12 : CHAT.width }
@@ -449,16 +450,16 @@ class PetInstance {
     this.positionOverlays(width, height)
     if (!this.hidden) this.bubbleWindow.showInactive()
   }
-  bubble(text, minimum) {
+  bubble(text, minimum, study) {
     const content = String(text || '').trim().slice(0, 1200)
     if (!content || (!activeIds().includes(this.id) && !this.chatOpen)) return { success: false }
     const duration = calculatePetBubbleDuration(content, minimum)
-    this.bubblePayload = { text: content, duration, instanceId: this.id, ...this.bubbleAppearance() }
+    this.bubblePayload = { text: content, duration, instanceId: this.id, ...this.bubbleAppearance(study || null), ...(study ? { study } : {}) }
     this.bubbleMeasuredSize = null
     const win = this.createBubble()
     if (!win.webContents.isLoading()) win.webContents.send('pet:bubbleContent', this.bubblePayload)
     this.bubbleRemaining = duration
-    this.resumeBubble()
+    if (study?.paused) this.pauseBubble(); else this.resumeBubble()
     return { success: true, duration }
   }
   action(action = {}) {
@@ -580,7 +581,7 @@ const actionSchema = v.obj({ state: v.optional(v.oneOf(PET_ACTIONS)), bubble: v.
 const bubbleSizeSchema = v.obj({ width: v.optional(v.num()), height: v.optional(v.num()) })
 const settingsSchema = v.obj({ scale: v.optional(v.num()), opacity: v.optional(v.num()), roaming: v.optional(v.bool()), roamRange: v.optional(v.num()), roamActivity: v.optional(v.num()), alwaysOnTop: v.optional(v.bool()), dialogOnly: v.optional(v.bool()), bubbleWidth: v.optional(v.num({ integer: true, min: 200, max: 720 })), bubbleMaxHeight: v.optional(v.num({ integer: true, min: 80, max: 640 })) })
 const studyEntrySchema = v.obj({ language: v.optional(v.str({ max: 24 })), term: v.str({ min: 1, max: 120 }), meaning: v.optional(v.str({ max: 500 })), pronunciation: v.optional(v.str({ max: 120 })), example: v.optional(v.str({ max: 500 })), exampleTranslation: v.optional(v.str({ max: 500 })) })
-const studySettingsSchema = v.obj({ mode: v.optional(v.oneOf(petStudyService.MODES)), language: v.optional(v.str({ max: 24 })), intervalSeconds: v.optional(v.num({ integer: true, min: 5, max: 600 })), quickAddShortcut: v.optional(v.str({ max: 80 })), modeSwitchShortcut: v.optional(v.str({ max: 80 })), autoSeedEnglish: v.optional(v.bool()) })
+const studySettingsSchema = v.obj({ mode: v.optional(v.oneOf(petStudyService.MODES)), language: v.optional(v.str({ max: 24 })), intervalSeconds: v.optional(v.num({ integer: true, min: 5, max: 600 })), quickAddShortcut: v.optional(v.str({ max: 80 })), modeSwitchShortcut: v.optional(v.str({ max: 80 })), autoSeedEnglish: v.optional(v.bool()), customShortcuts: v.optional(v.arr(v.obj({ id: v.str({ min: 1, max: 64 }), action: v.oneOf(petStudyService.ACTIONS), accelerator: v.str({ max: 80 }) }), { max: 24 })) })
 const studySearchSchema = v.obj({ language: v.str({ min: 1, max: 24 }), query: v.optional(v.str({ max: 200 })), limit: v.optional(v.num({ integer: true, min: 1, max: 100 })), offset: v.optional(v.num({ integer: true, min: 0, max: 100000 })) })
 const petRoutes = [
   { channel: 'pet:move', kind: 'on', schema: [v.or(idSchema, positionSchema), v.optional(positionSchema)], handler: (_e, first, second) => { const old = typeof first === 'object'; const p = old ? first : second; instance(old ? undefined : first)?.queueMove(p.x, p.y) } },
@@ -636,9 +637,10 @@ const petRoutes = [
     return result
   } },
   { channel: 'pet:selectModel', schema: [v.str({ max: 200 })], handler: (_e, id) => petModelService.select(id) },
-  { channel: 'pet:removeModel', schema: [v.str({ max: 200 })], handler: (_e, id) => { setInstanceEnabled(id, false); const result = petModelService.remove(id); petProfileService.remove(id); conversationDao.deleteByPet(id); memoryDao.clear(id); return result } },
+  { channel: 'pet:removeModel', schema: [v.str({ max: 200 })], handler: (_e, id) => { setInstanceEnabled(id, false); const result = petModelService.remove(id); petStudyService.removeTargetShortcuts('pet', id); petProfileService.remove(id); conversationDao.deleteByPet(id); memoryDao.clear(id); return result } },
   { channel: 'pet:updateSettings', schema: [v.or(idSchema, settingsSchema), v.optional(settingsSchema)], handler: (_e, first, second) => { const old = typeof first === 'object'; const id = old ? undefined : first; const patch = old ? first : second; petProfileService.update(selectedId(id), patch); instance(id).refresh(); return instance(id).config() } },
-  { channel: 'pet:study:get', schema: [idSchema], handler: (_e, id) => { const settings = petStudyService.getSettings(id); return { settings, stats: petStudyService.stats(id, settings.language), items: petStudyService.list(id, settings.language, 200) } } },
+  { channel: 'pet:study:get', schema: [idSchema], handler: (_e, id) => { const state = petStudyService.snapshot(id); return { ...state, items: petStudyService.list(id, state.settings.language, 200) } } },
+  { channel: 'pet:study:action', schema: [idSchema, v.oneOf(petStudyService.ACTIONS), v.optional(v.str({ max: 64 }))], handler: (_e, id, action, token) => petStudyService.executeAction(id, action, token) },
   { channel: 'pet:study:updateSettings', schema: [idSchema, studySettingsSchema], handler: (_e, id, patch) => petStudyService.updateSettings(id, patch) },
   { channel: 'pet:study:add', schema: [idSchema, studyEntrySchema], handler: (_e, id, entry) => petStudyService.add(id, entry) },
   { channel: 'pet:study:addWithAI', schema: [idSchema, v.obj({ language: v.optional(v.str({ max: 40 })), term: v.str({ min: 1, max: 120 }) })], handler: (_e, id, request) => petStudyService.addWithAI(id, request) },
@@ -664,23 +666,36 @@ function init(nextCallbacks) {
   app.once('will-quit', () => { petImportService.dispose(); petStudyService.shutdown() })
   callbacks = nextCallbacks
   defineRoutes(petRoutes); installHandlers(); syncInstances()
+  lastPetEnabled = Boolean(settingsDao.get('petEnabled'))
   interactionService.init({
     getActivePetIds: activeIds,
     canAutoInteract: () => !isAnyChatOpen(),
     showSpeech: (id, text) => { const item = instance(id, false); if (!profile(id).dialogOnly) item?.show(); item?.action({ state: 'wave', bubble: text, duration: 2400 }) }
   })
   petStudyService.init({
+    showMainWindow: () => callbacks?.showWindow?.(),
+    toggleMainWindow: () => callbacks?.toggleWindow?.(),
+    openView: view => callbacks?.openView?.(view),
+    getKnownPetIds: () => petModelService.list().map(item => item.id),
     toggleVisibility,
     getActivePetIds: activeIds,
     getSelectedPetId: selectedId,
-    isPetActive: (id) => activeIds().includes(String(id)),
-    showBubble: (id, text, duration) => instance(id, false)?.bubble(text, duration),
+    isPetActive: (id) => Boolean(settingsDao.get('petEnabled') && activeIds().includes(String(id))),
+    showBubble: (id, text, duration, study) => instance(id, false)?.bubble(text, duration, study),
     openQuickAdd: (id) => instance(id)?.openQuickAdd(),
     toggleQuickAdd: (id) => instance(id)?.toggleQuickAdd(),
     configChanged: (id) => { const item = instance(id, false); if (item?.petWindow && !item.petWindow.isDestroyed()) item.petWindow.webContents.send('pet:configChanged', item.config()) }
   })
 }
-function refresh() { syncInstances() }
+function refresh() {
+  const enabled = Boolean(settingsDao.get('petEnabled'))
+  syncInstances()
+  if (enabled !== lastPetEnabled) {
+    lastPetEnabled = enabled
+    for (const id of activeIds()) petStudyService.reschedule(id)
+    petStudyService.syncShortcut()
+  }
+}
 function showPetWindow(id) { if (!settingsDao.get('petEnabled')) return null; return instance(id).show() }
 function hidePetWindow(id) { instance(id, false)?.hideGroup() }
 function canRestoreOverlay(win) {

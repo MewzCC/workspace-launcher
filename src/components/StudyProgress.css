@@ -1,0 +1,28 @@
+.study-progress { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--pet-line); color: var(--pet-ink); }
+.study-progress__heading, .study-progress__chart-heading, .study-progress__current-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.study-progress__heading strong { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+.study-progress__status { color: var(--brand-muted-foreground); font-size: 10px; }
+.study-progress__status[data-active="true"] { color: var(--brand-state-success); }
+.study-progress__mastery { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 12px; margin-top: 13px; font-size: 10px; color: var(--brand-muted-foreground); }
+.study-progress__mastery > strong { font-size: 26px; color: var(--pet-ink); font-variant-numeric: tabular-nums; }
+.study-progress__mastery > span:last-child { margin-left: auto; }
+.study-progress__meter { display: flex; height: 7px; overflow: hidden; border-radius: 9px; margin: 8px 0; background: var(--brand-muted); }
+.study-progress [data-state="mastered"] { --progress-color: var(--brand-state-success); }
+.study-progress [data-state="learning"] { --progress-color: var(--brand-primary); }
+.study-progress [data-state="new"] { --progress-color: var(--brand-muted-foreground); }
+.study-progress__meter > span { background: var(--progress-color); }
+.study-progress__states, .study-progress__legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--brand-muted-foreground); font-size: 10px; }
+.study-progress__states span::before, .study-progress__legend span::before { display: inline-block; width: 6px; height: 6px; border-radius: 2px; margin-right: 5px; background: var(--progress-color); content: ''; }
+.study-progress__chart-heading { margin-top: 16px; color: var(--brand-muted-foreground); font-size: 10px; }
+.study-progress__chart { display: block; width: 100%; height: auto; max-height: 130px; margin-top: 5px; overflow: visible; }
+.study-progress__chart text { fill: var(--brand-muted-foreground); font-size: 10px; }
+.study-progress__baseline { stroke: var(--pet-line); }
+.study-progress [data-rating="1"] { --progress-color: var(--brand-state-error); }
+.study-progress [data-rating="2"] { --progress-color: var(--brand-state-warning); }
+.study-progress [data-rating="3"] { --progress-color: var(--brand-state-success); }
+.study-progress [data-rating="4"] { --progress-color: var(--brand-primary); }
+.study-progress__chart rect { fill: var(--progress-color); }
+.study-progress__current { margin-top: 16px; padding: 12px; border: 1px solid var(--pet-line); border-radius: 10px; background: var(--brand-input); }
+.study-progress__current-head { color: var(--brand-muted-foreground); font-size: 10px; }
+.study-progress__current > strong { display: block; margin: 7px 0; font-size: 14px; overflow-wrap: anywhere; }
+.study-progress__current > p { margin: 0 0 9px; color: var(--brand-muted-foreground); font-size: 11px; overflow-wrap: anywhere; }

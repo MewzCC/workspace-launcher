@@ -1,6 +1,6 @@
 // 更新日志弹窗：展示全部版本发布历史，每个版本一张卡片，支持下载旧版安装包回滚
-import React, { useEffect, useMemo, useState } from 'react'
-import { Download, History, LoaderCircle, CircleAlert } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Download, History, LoaderCircle, CircleAlert, Search, X } from 'lucide-react'
 import Modal from './Modal'
 import GlowButton from './ui/GlowButton'
 import { updateApi, appVersion as currentAppVersion } from '../lib/ipc'
@@ -20,6 +20,17 @@ function UpdateHistoryModal({ onClose }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [downloading, setDownloading] = useState('')
+  const [query, setQuery] = useState('')
+  const searchRef = useRef(null)
+  const indexedReleases = useMemo(() => releases.map(release => ({
+    ...release,
+    notesHtml: renderMarkdown(release.notes),
+    searchText: [release.version, release.tag, release.name, release.notes, release.publishedAt, formatDate(release.publishedAt)].join(' ').toLowerCase()
+  })), [releases])
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const visibleReleases = indexedReleases.filter(release => terms.every(term => release.searchText.includes(term)))
+
+  useEffect(() => { searchRef.current?.closest('.modal-body')?.scrollTo({ top: 0 }) }, [query])
 
   useEffect(() => {
     let mounted = true
@@ -56,8 +67,18 @@ function UpdateHistoryModal({ onClose }) {
   }
 
   return (
-    <Modal title={t('settings.updateHistoryTitle')} onClose={onClose}>
+    <Modal title={t('settings.updateHistoryTitle')} onClose={onClose} className="update-history-modal" bodyClassName="update-history-body">
       <div className="update-history-intro">{t('settings.updateHistoryDesc')}</div>
+      {!loading && releases.length > 0 && (
+        <div className="update-history-toolbar" ref={searchRef}>
+          <label className="update-history-search">
+            <Search size={17} aria-hidden="true" />
+            <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('settings.updateHistorySearchPlaceholder')} aria-label={t('settings.updateHistorySearch')} />
+            {query && <button type="button" aria-label={t('settings.updateHistoryClearSearch')} onClick={() => { setQuery(''); searchRef.current?.querySelector('input')?.focus() }}><X size={15} aria-hidden="true" /></button>}
+          </label>
+          <p className="update-history-count" role="status" aria-live="polite">{t('settings.updateHistoryResults', { count: visibleReleases.length, total: releases.length })}</p>
+        </div>
+      )}
       {loading && (
         <div className="update-history-message">
           <LoaderCircle size={18} className="update-history-spin" />
@@ -65,7 +86,7 @@ function UpdateHistoryModal({ onClose }) {
         </div>
       )}
       {!loading && error && (
-        <div className="update-history-message error">
+        <div className="update-history-message error" role="alert">
           <CircleAlert size={18} />
           <span>{error}</span>
         </div>
@@ -73,16 +94,19 @@ function UpdateHistoryModal({ onClose }) {
       {!loading && !error && releases.length === 0 && (
         <div className="update-history-message">{t('settings.updateHistoryEmpty')}</div>
       )}
-      {!loading && releases.length > 0 && (
+      {!loading && releases.length > 0 && visibleReleases.length === 0 && (
+        <div className="update-history-message" role="status">{t('settings.updateHistoryNoResults', { query: query.trim() })}</div>
+      )}
+      {!loading && visibleReleases.length > 0 && (
         <div className="update-history-list">
-          {releases.map((release) => {
+          {visibleReleases.map((release) => {
             const isCurrent = release.version === currentVersion
             return (
               <div className="update-history-item" key={release.tag || release.version}>
                 <div className="update-history-item-head">
                   <span className="update-history-version">
                     <History size={13} />
-                    {release.name || `v${release.version}`}
+                    <span className="update-history-name">{release.name || `v${release.version}`}</span>
                     {isCurrent && (
                       <span className="update-history-current">{t('settings.updateHistoryCurrent')}</span>
                     )}
@@ -92,7 +116,7 @@ function UpdateHistoryModal({ onClose }) {
                     <GlowButton
                       variant="ghost"
                       size="sm"
-                      disabled={downloading === release.version}
+                      disabled={Boolean(downloading)}
                       onClick={() => handleDownload(release)}
                       title={t('settings.updateHistoryDownload')}
                     >
@@ -108,7 +132,7 @@ function UpdateHistoryModal({ onClose }) {
                 {release.notes && (
                   <div
                     className="update-history-notes md-render"
-                    dangerouslySetInnerHTML={{ __html: renderMarkdown(release.notes) }}
+                    dangerouslySetInnerHTML={{ __html: release.notesHtml }}
                   />
                 )}
               </div>

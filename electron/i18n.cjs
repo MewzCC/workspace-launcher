@@ -57,8 +57,9 @@ const MESSAGES = {
       later: '稍后'
     },
     pet: {
+      studyInvalidShortcut: '快捷键配置无效。', studyInvalidAction: '不支持此学习操作。',
       dialogReady: '我在这里，输入消息开始聊天。',
-      visibilityShortcutWorkspaceConflict: '该快捷键已被工作空间使用。', visibilityShortcutStudyConflict: '该快捷键与桌宠显隐或学习快捷键冲突。', visibilityShortcutOccupied: '快捷键被占用，原快捷键仍然有效。', visibilityShortcutInvalid: '快捷键组合无效，原快捷键仍然有效。',
+      visibilityShortcutWorkspaceConflict: '该快捷键已被工作空间使用。', visibilityShortcutStudyConflict: '该快捷键已被其他事件使用。', visibilityShortcutOccupied: '快捷键被占用，原快捷键仍然有效。', visibilityShortcutInvalid: '快捷键组合无效，原快捷键仍然有效。',
       chatStopped: '已停止生成', chatBusy: '此会话正在生成回复，请先停止或等待完成。', retryUnavailable: '该消息已不再等待回复，请重新发送。',
       openLaunchpad: '打开 LaunchPad',
       chat: '和桌宠聊天',
@@ -242,8 +243,9 @@ const MESSAGES = {
       later: 'Later'
     },
     pet: {
+      studyInvalidShortcut: 'Invalid shortcut configuration.', studyInvalidAction: 'Unsupported study action.',
       dialogReady: 'I am here. Enter a message to start chatting.',
-      visibilityShortcutWorkspaceConflict: 'This shortcut is used by a workspace.', visibilityShortcutStudyConflict: 'This shortcut conflicts with pet visibility or study shortcuts.', visibilityShortcutOccupied: 'Shortcut is occupied. The previous shortcut remains active.', visibilityShortcutInvalid: 'Invalid shortcut. The previous shortcut remains active.',
+      visibilityShortcutWorkspaceConflict: 'This shortcut is used by a workspace.', visibilityShortcutStudyConflict: 'This key combination is already used by another shortcut event.', visibilityShortcutOccupied: 'Shortcut is occupied. The previous shortcut remains active.', visibilityShortcutInvalid: 'Invalid shortcut. The previous shortcut remains active.',
       chatStopped: 'Generation stopped', chatBusy: 'This conversation is generating a reply. Stop it or wait for completion.', retryUnavailable: 'This message is no longer awaiting a reply. Send it again.',
       openLaunchpad: 'Open LaunchPad',
       chat: 'Chat with pet',
@@ -427,8 +429,9 @@ const MESSAGES = {
       later: '後で'
     },
     pet: {
+      studyInvalidShortcut: 'ショートカットの設定が無効です。', studyInvalidAction: 'この学習操作には対応していません。',
       dialogReady: 'ここにいます。メッセージを入力してください。',
-      visibilityShortcutWorkspaceConflict: 'このキーはワークスペースで使われています。', visibilityShortcutStudyConflict: 'ペットの表示切替または学習キーと重複しています。', visibilityShortcutOccupied: 'キーが使用中です。以前のキーは有効なままです。', visibilityShortcutInvalid: '無効なキーです。以前のキーは有効なままです。',
+      visibilityShortcutWorkspaceConflict: 'このキーはワークスペースで使われています。', visibilityShortcutStudyConflict: 'このキーは別のショートカットイベントで使用中です。', visibilityShortcutOccupied: 'キーが使用中です。以前のキーは有効なままです。', visibilityShortcutInvalid: '無効なキーです。以前のキーは有効なままです。',
       chatStopped: '生成を停止しました', chatBusy: 'この会話は返信を生成中です。停止するか完了をお待ちください。', retryUnavailable: 'このメッセージは返信待ちではありません。もう一度送信してください。',
       openLaunchpad: 'LaunchPad を開く',
       chat: 'ペットと会話',

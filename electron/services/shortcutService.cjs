@@ -22,6 +22,7 @@ function broadcastProgress(progress) {
 }
 
 async function launchWorkspaceByShortcut(workspaceId) {
+  if (require('./shortcutRecording.cjs').active()) return
   if (launching.has(workspaceId)) return
   const workspace = workspaceDao.get(workspaceId)
   if (!workspace) return
@@ -222,5 +223,6 @@ module.exports = {
   validateShortcut,
   checkShortcutAvailability,
   getStatus,
-  updateShortcut
+  updateShortcut,
+  launchWorkspaceByShortcut
 }

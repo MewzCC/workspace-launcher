@@ -129,9 +129,13 @@ export default {
     version: '版本'
   },
   shortcutSettings: {
+    customTitle: '自定义快捷键', addCustom: '新增快捷键', customHint: '应用全局配置。新增一条快捷键后，从下拉菜单选择事件；仅展示你已添加的条目，空组合键不启用。', customEmpty: '暂无自定义快捷键。点击“新增快捷键”，选择需要的事件。',
+    selectEvent: '快捷键 {index} 的事件', customCombination: '快捷键 {index} 的组合键', deleteCustom: '删除快捷键 {index}', customPet: '快捷键 {index} 的目标桌宠', customWorkspace: '快捷键 {index} 的目标工作空间', currentStudyPet: '当前学习桌宠', chooseWorkspace: '选择工作空间',
+    group_application: '应用与页面', group_desktop: '桌面陪伴', group_study: '学习与复习', group_workspace: '工作空间',
+    event_toggleMainWindow: '显示 / 隐藏 LaunchPad', event_openMainWindow: '打开 LaunchPad', event_openSettings: '打开设置', event_openPetCenter: '打开桌宠工作台', event_openDashboard: '打开启动台', event_openWorkspaces: '打开空间管理', event_openSoftware: '打开软件库', event_openAutomation: '打开自动化', event_openProcesses: '打开进程管理', event_openPerformance: '打开状态监控', event_togglePetVisibility: '显示 / 隐藏桌宠与气泡', event_launchWorkspace: '启动指定工作空间',
     loading: '正在加载快捷键…',
     recordHint: '点击后按下组合键，Esc 退出录制；清空可禁用。',
-    title: '快捷键设置', description: '集中管理全部全局快捷键。点击输入框按下组合键即可保存，清空可禁用；冲突时保留原绑定。',
+    title: '快捷键设置', description: '集中管理全部全局快捷键。点击输入框按下组合键即可保存，Esc 退出录制；清空可禁用，冲突时保留原绑定。',
     global: '桌面显隐', study: '学习与模式切换', pet: '所属桌宠', studyScope: '学习快捷键按桌宠保存，由当前启用的桌面学习实例使用。',
     workspaces: '工作空间启动', noWorkspaces: '创建工作空间后，可在这里设置一键启动快捷键。', launchWorkspace: '一键启动此工作空间',
     saved: '快捷键已保存', cleared: '快捷键已禁用', manage: '前往快捷键设置', workspaceHint: '快捷键已统一到“桌宠设置 → 快捷键设置”，请先保存工作空间再配置。'
@@ -213,6 +217,12 @@ export default {
     animation: { idle: '待机', walkRight: '右行', walkLeft: '左行', wave: '招手', jump: '跳跃', failed: '失败', waiting: '等待', working: '工作', review: '检查' }
   },
   petStudy: {
+    feedbackRecordedCompact: '已记录：{rating}',
+    progressTitle: '学习进度', recentReviews: '近 7 天复习反馈', reviewCountUnit: '次数', masterySummary: '已掌握 {mastered} / {total} 个词条', dueSummary: '待复习 {count}',
+    progress_mastered: '已掌握', progress_learning: '学习中', progress_new: '未学习', currentCarousel: '当前轮播词条', noCurrentWord: '等待下一条词条', nextIn: '{seconds} 秒后切换',
+    carouselInactive: '桌面学习未运行', carouselPaused: '轮播已暂停', carouselRunning: '正在轮播', pauseCarousel: '暂停轮播', resumeCarousel: '继续轮播',
+    feedbackRecorded: '已为“{term}”记录：{rating}', feedbackStale: '词条已切换，本次反馈未提交，请评价当前词条。',
+    action_reviewAgain: '忘记了', action_reviewHard: '有点难', action_reviewGood: '记住了', action_reviewEasy: '很简单', action_next: '下一条', action_togglePause: '暂停 / 继续轮播', action_quickAdd: '快速添加词条', action_switchMode: '切换学习模式',
     backToTop: '返回顶部',
     loading: '正在加载学习引擎…', title: '桌宠学习模式',
     modeCompanion: '桌宠模式', modeCompanionDesc: '保持普通单击聊天，不轮播词条', modeStudy: '单词学习', modeStudyDesc: '气泡自动轮播；单击表示“记住了”', modeStealth: '摸鱼学习', modeStealthDesc: '低打扰轮播；单击或快捷键快速添加',
@@ -565,6 +575,11 @@ export default {
     updateHistoryDesc: '查看全部版本发布记录，可下载旧版本安装包进行回滚。',
     updateHistoryLoading: '正在加载发布记录…',
     updateHistoryEmpty: '暂无发布记录',
+    updateHistorySearch: '搜索历史版本',
+    updateHistorySearchPlaceholder: '搜索版本号、更新内容或发布日期…',
+    updateHistoryClearSearch: '清空历史搜索',
+    updateHistoryResults: '显示 {count} / {total} 个版本',
+    updateHistoryNoResults: '未找到与“{query}”匹配的历史版本',
     updateHistoryCurrent: '当前版本',
     updateHistoryDownload: '下载旧版',
     updateUpToDate: '当前已是最新版本',

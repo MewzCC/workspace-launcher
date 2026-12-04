@@ -4,12 +4,15 @@ import { useT } from '../hooks/useT'
 import { petApi } from '../lib/ipc'
 import { renderMarkdown } from '../lib/markdown'
 import './PetBubble.css'
+import StudyControls from './StudyControls'
 
 function PetBubble() {
   const t = useT()
   const instanceId = new URLSearchParams(window.location.hash.split('?')[1] || '').get('instance') || undefined
   const [payload, setPayload] = useState(null)
   const [placement, setPlacement] = useState('top')
+  const [studyRuntime, setStudyRuntime] = useState(null)
+  const studyVersion = useRef(0)
   const bubbleRef = useRef(null)
   const contentRef = useRef(null)
   const stickToBottomRef = useRef(true)
@@ -18,11 +21,21 @@ function PetBubble() {
   useEffect(() => {
     const unsubscribeContent = petApi.onBubbleContent(setPayload)
     const unsubscribePlacement = petApi.onBubblePlacement(setPlacement)
+    const unsubscribeStudy = petApi.onStudyChanged(state => { if (state.petModelId === instanceId) { studyVersion.current += 1; setStudyRuntime(state.runtime) } })
     return () => {
       unsubscribeContent()
       unsubscribePlacement()
+      unsubscribeStudy()
     }
-  }, [])
+  }, [instanceId])
+
+  useEffect(() => {
+    if (!payload?.study) return undefined
+    let active = true
+    const version = studyVersion.current
+    petApi.studyGet(instanceId).then(state => { if (active && studyVersion.current === version) setStudyRuntime(state.runtime) }).catch(() => {})
+    return () => { active = false }
+  }, [instanceId, payload?.study?.token])
 
   useLayoutEffect(() => {
     if (!payload || !bubbleRef.current) return
@@ -51,12 +64,13 @@ function PetBubble() {
   }, [instanceId, payload])
 
   useLayoutEffect(() => {
-    if (contentRef.current && stickToBottomRef.current) contentRef.current.scrollTop = contentRef.current.scrollHeight
+    if (contentRef.current && payload?.study) contentRef.current.scrollTop = 0
+    else if (contentRef.current && stickToBottomRef.current) contentRef.current.scrollTop = contentRef.current.scrollHeight
   }, [payload])
 
   if (!payload) return null
   return (
-    <div ref={bubbleRef} className={`pet-floating-bubble pet-floating-bubble--${placement}`} style={{ '--pet-bubble-width': `${payload.width || 336}px`, '--pet-bubble-max-height': `${payload.maxHeight || 400}px` }}>
+    <div ref={bubbleRef} className={`pet-floating-bubble pet-floating-bubble--${placement} ${payload.study ? 'pet-floating-bubble--study' : ''}`} style={{ '--pet-bubble-width': `${payload.width || 336}px`, '--pet-bubble-max-height': `${payload.study ? Math.max(180, payload.maxHeight || 400) : payload.maxHeight || 400}px` }}>
       <div className="pet-floating-bubble__toolbar">
         <button type="button" className="pet-floating-bubble__drag" title={t('petCenter.moveBubbleHint')} aria-label={t('petCenter.moveBubble')}
           onPointerDown={event => {
@@ -85,6 +99,7 @@ function PetBubble() {
         onScroll={(event) => { const node = event.currentTarget; stickToBottomRef.current = node.scrollHeight - node.clientHeight - node.scrollTop < 8 }}
         dangerouslySetInnerHTML={{ __html: renderMarkdown(payload.text) }}
       />
+      {payload.study && <StudyControls compact instanceId={instanceId} runtime={{ ...studyRuntime, current: studyRuntime?.token === payload.study.token ? studyRuntime.current : null, token: payload.study.token }} />}
     </div>
   )
 }

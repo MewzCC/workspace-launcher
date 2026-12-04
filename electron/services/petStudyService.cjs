@@ -3,8 +3,12 @@ const { settingsDao, petStudyDao, workspaceDao } = require('../db/index.cjs')
 const aiService = require('./aiService.cjs')
 const shortcutId = require('./shortcutIdentity.cjs')
 const { t } = require('../i18n.cjs')
+const { randomUUID } = require('node:crypto')
 
 const MODES = ['companion', 'study', 'stealth-study']
+const ACTIONS = ['reviewAgain', 'reviewHard', 'reviewGood', 'reviewEasy', 'next', 'togglePause', 'quickAdd', 'switchMode']
+const DEFAULT_CUSTOM_SHORTCUTS = []
+const CUSTOM_ACTIONS = ['toggleMainWindow', 'openMainWindow', 'openSettings', 'openPetCenter', 'openDashboard', 'openWorkspaces', 'openSoftware', 'openAutomation', 'openProcesses', 'openPerformance', 'togglePetVisibility', ...ACTIONS, 'launchWorkspace']
 const DEFAULTS = {
   mode: 'companion',
   language: 'en',
@@ -13,10 +17,14 @@ const DEFAULTS = {
   quickAddShortcut: 'CommandOrControl+Alt+W',
   modeSwitchShortcut: 'CommandOrControl+Alt+M',
   autoSeedEnglish: true,
+  customShortcuts: DEFAULT_CUSTOM_SHORTCUTS,
 }
 const timers = new Map()
 const recent = new Map()
 const current = new Map()
+const currentTokens = new Map()
+const paused = new Set()
+const nextAt = new Map()
 let callbacks = {}
 const registeredShortcuts = { quickAdd: '', modeSwitch: '', visibility: '' }
 
@@ -26,6 +34,68 @@ function profileId(value) {
 
 function allSettings() {
   return settingsDao.get('petStudySettings') || {}
+}
+
+function getCustomShortcuts() {
+  const stored = settingsDao.get('globalCustomShortcuts')
+  if (Array.isArray(stored)) return stored
+  // Keep explicitly configured old shortcuts; empty suggestion rows are not settings.
+  const settings = allSettings(), migrated = []
+  for (const [petId, item] of Object.entries(settings)) {
+    for (const shortcut of item.customShortcuts || []) {
+      if (shortcut.accelerator && ACTIONS.includes(shortcut.action)) migrated.push({ id: `migrated-${randomUUID()}`, action: shortcut.action, accelerator: shortcut.accelerator, targetId: petId })
+    }
+    if (item.customShortcuts) settings[petId] = { ...item, customShortcuts: [] }
+  }
+  settingsDao.set('petStudySettings', settings)
+  settingsDao.set('globalCustomShortcuts', migrated)
+  return migrated
+}
+
+function setCustomShortcuts(items) {
+  getCustomShortcuts()
+  if (!Array.isArray(items) || items.length > 32) throw new Error(t('pet.studyInvalidShortcut'))
+  const next = items.map(item => {
+    if (!item || typeof item.id !== 'string' || !item.id || item.id.length > 64 || !CUSTOM_ACTIONS.includes(item.action) || typeof item.accelerator !== 'string' || item.accelerator.length > 80 || (item.targetId != null && (typeof item.targetId !== 'string' || item.targetId.length > 200))) throw new Error(t('pet.studyInvalidShortcut'))
+    const entry = { id: item.id, action: item.action, accelerator: item.accelerator.trim(), targetId: item.targetId || '' }
+    if (entry.action === 'launchWorkspace' && entry.accelerator && !workspaceDao.get(Number(entry.targetId))) throw new Error(t('pet.studyInvalidShortcut'))
+    return entry
+  })
+  const keys = next.map(item => shortcutId(item.accelerator)).filter(Boolean)
+  if (new Set(next.map(item => item.id)).size !== next.length || new Set(keys).size !== keys.length) throw new Error(t('pet.visibilityShortcutStudyConflict'))
+  const reserved = [settingsDao.get('petVisibilityShortcut'), ...workspaceDao.list().map(item => item.shortcut)]
+  for (const petId of new Set([profileId(), ...Object.keys(allSettings()), ...(callbacks.getActivePetIds?.() || [])])) {
+    const settings = getSettings(petId)
+    reserved.push(settings.quickAddShortcut, settings.modeSwitchShortcut, ...settings.customShortcuts.map(item => item.accelerator))
+  }
+  if (reserved.filter(Boolean).some(value => keys.includes(shortcutId(value)))) throw new Error(t('pet.visibilityShortcutStudyConflict'))
+  const previous = getCustomShortcuts()
+  settingsDao.set('globalCustomShortcuts', next)
+  const slots = new Set(next.map(item => `global:${item.id}`))
+  const failures = syncShortcut(true, slots)
+  if (failures.some(kind => slots.has(kind))) {
+    settingsDao.set('globalCustomShortcuts', previous)
+    throw new Error(t('errors.shortcutOccupied'))
+  }
+  return getCustomShortcuts()
+}
+
+function executeCustomAction(item) {
+  const views = { openSettings: 'settings', openPetCenter: 'pet-center', openDashboard: 'dashboard', openWorkspaces: 'workspaces', openSoftware: 'software', openAutomation: 'automation', openProcesses: 'processes', openPerformance: 'monitor' }
+  if (item.action === 'toggleMainWindow') return callbacks.toggleMainWindow?.()
+  if (item.action === 'openMainWindow') return callbacks.showMainWindow?.()
+  if (views[item.action]) return callbacks.openView?.(views[item.action])
+  if (item.action === 'togglePetVisibility') return callbacks.toggleVisibility?.()
+  if (item.action === 'launchWorkspace') return require('./shortcutService.cjs').launchWorkspaceByShortcut(Number(item.targetId))
+  return executeAction(item.targetId || shortcutTarget() || profileId(), item.action)
+}
+
+function removeTargetShortcuts(kind, id) {
+  const items = getCustomShortcuts()
+  const next = items.filter(item => !(String(item.targetId) === String(id) && (kind === 'pet' ? ACTIONS.includes(item.action) : item.action === 'launchWorkspace')))
+  if (next.length === items.length) return
+  settingsDao.set('globalCustomShortcuts', next)
+  syncShortcut()
 }
 
 function getSettings(id) {
@@ -38,16 +108,29 @@ function getSettings(id) {
       intervalSeconds: stored.intervalSeconds === 45 || stored.intervalSeconds == null ? 10 : stored.intervalSeconds,
       intervalVersion: 2,
     }
-  return { ...DEFAULTS, ...migrated }
+  return { ...DEFAULTS, ...migrated, customShortcuts: Array.isArray(migrated.customShortcuts) ? migrated.customShortcuts.filter(item => item && ACTIONS.includes(item.action)).map(item => ({ id: String(item.id), action: item.action, accelerator: String(item.accelerator || '') })) : DEFAULT_CUSTOM_SHORTCUTS.map(item => ({ ...item })) }
 }
 
-function emit(id) {
+function runtime(id) {
+  const key = profileId(id), settings = getSettings(key)
+  const active = Boolean(callbacks.isPetActive?.(key) && settings.mode !== 'companion')
+  const card = active && current.has(key) ? petStudyDao.get(current.get(key), key) : null
+  return { active, paused: paused.has(key), current: card?.language === settings.language ? card : null, token: active ? currentTokens.get(key) || null : null, nextAt: active ? nextAt.get(key) || 0 : 0 }
+}
+
+function snapshot(id) {
   const studySettings = getSettings(id)
-  const payload = {
+  return {
     petModelId: profileId(id),
     settings: studySettings,
     stats: petStudyDao.stats(profileId(id), studySettings.language),
+    progress: petStudyDao.progress(profileId(id), studySettings.language),
+    runtime: runtime(id),
   }
+}
+
+function emit(id, libraryChanged = true) {
+  const payload = { ...snapshot(id), libraryChanged }
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send('pet:studyChanged', payload)
   }
@@ -56,6 +139,7 @@ function emit(id) {
 }
 
 function updateSettings(id, patch = {}) {
+  getCustomShortcuts()
   const key = profileId(id)
   const currentSettings = getSettings(key)
   const next = { ...currentSettings }
@@ -66,10 +150,26 @@ function updateSettings(id, patch = {}) {
   }
   if (patch.quickAddShortcut != null) next.quickAddShortcut = String(patch.quickAddShortcut || '').trim().slice(0, 80)
   if (patch.modeSwitchShortcut != null) next.modeSwitchShortcut = String(patch.modeSwitchShortcut || '').trim().slice(0, 80)
-  const shortcutPatch = patch.quickAddShortcut != null || patch.modeSwitchShortcut != null
+  if (patch.customShortcuts != null) {
+    if (!Array.isArray(patch.customShortcuts) || patch.customShortcuts.length > 24) throw new Error(t('pet.studyInvalidShortcut'))
+    next.customShortcuts = patch.customShortcuts.map(item => {
+      if (!item || !ACTIONS.includes(item.action) || typeof item.id !== 'string' || !item.id.trim() || item.id.length > 64 || typeof item.accelerator !== 'string' || item.accelerator.length > 80) throw new Error(t('pet.studyInvalidShortcut'))
+      return { id: item.id, action: item.action, accelerator: item.accelerator.trim() }
+    })
+    if (new Set(next.customShortcuts.map(item => item.id)).size !== next.customShortcuts.length) throw new Error(t('pet.studyInvalidShortcut'))
+  }
+  const shortcutPatch = patch.quickAddShortcut != null || patch.modeSwitchShortcut != null || patch.customShortcuts != null
   if (shortcutPatch) {
-    const keys = [next.quickAddShortcut, next.modeSwitchShortcut].filter(Boolean).map(shortcutId)
+    const keys = [next.quickAddShortcut, next.modeSwitchShortcut, ...next.customShortcuts.map(item => item.accelerator)].filter(Boolean).map(shortcutId)
     if (new Set(keys).size !== keys.length || keys.includes(shortcutId(settingsDao.get('petVisibilityShortcut')))) throw new Error(t('pet.visibilityShortcutStudyConflict'))
+    if (getCustomShortcuts().some(item => item.accelerator && keys.includes(shortcutId(item.accelerator)))) throw new Error(t('pet.visibilityShortcutStudyConflict'))
+    const customKeys = next.customShortcuts.map(item => shortcutId(item.accelerator)).filter(Boolean)
+    for (const otherId of new Set([...Object.keys(allSettings()), ...(callbacks.getActivePetIds?.() || []), profileId()])) {
+      if (otherId === key) continue
+      const other = getSettings(otherId)
+      const otherKeys = [other.quickAddShortcut, other.modeSwitchShortcut, ...other.customShortcuts.map(item => item.accelerator)].filter(Boolean).map(shortcutId)
+      if (customKeys.some(value => otherKeys.includes(value)) || other.customShortcuts.some(item => item.accelerator && keys.includes(shortcutId(item.accelerator)))) throw new Error(t('pet.visibilityShortcutStudyConflict'))
+    }
     const duplicate = workspaceDao.list().find(workspace => keys.includes(shortcutId(workspace.shortcut)))
     if (duplicate) throw new Error(t('errors.shortcutDuplicate', { name: duplicate.name }))
   }
@@ -78,12 +178,14 @@ function updateSettings(id, patch = {}) {
   if (next.autoSeedEnglish && next.language === 'en' && petStudyDao.stats(key).total === 0) {
     petStudyDao.seedEnglish(key)
   }
-  const failures = syncShortcut(shortcutPatch && shortcutTarget() === key)
-  if (shortcutPatch && shortcutTarget() === key && failures.length) {
+  const isActive = (callbacks.getActivePetIds?.() || []).includes(key)
+  const failures = syncShortcut(shortcutPatch && isActive)
+  if (shortcutPatch && isActive && failures.length) {
     settingsDao.set('petStudySettings', { ...allSettings(), [key]: currentSettings })
     throw new Error(t('errors.shortcutOccupied'))
   }
-  reschedule(key)
+  if (next.mode !== currentSettings.mode || next.language !== currentSettings.language) { current.delete(key); currentTokens.delete(key) }
+  if (patch.mode != null || patch.language != null || patch.intervalSeconds != null) reschedule(key)
   return emit(key)
 }
 
@@ -104,21 +206,26 @@ function showNext(id, immediate = false) {
   }
   const card = petStudyDao.next(key, settings.language, recent.get(key) || [])
   if (!card) {
+    current.delete(key); currentTokens.delete(key)
     callbacks.showBubble?.(
       key,
       `还没有 ${settings.language} 词条，单击桌宠或按 ${settings.quickAddShortcut || '快捷键'} 添加。`,
       7000,
     )
+    emit(key, false)
     return null
   }
   current.set(key, card.itemId)
+  currentTokens.set(key, randomUUID())
   const ids = [...(recent.get(key) || []), card.itemId].slice(-5)
   recent.set(key, ids)
   callbacks.showBubble?.(
     key,
     formatCard(card),
     immediate ? 9000 : Math.min(14000, Math.max(6500, getSettings(key).intervalSeconds * 650)),
+    { itemId: card.itemId, token: currentTokens.get(key), paused: paused.has(key) },
   )
+  emit(key, false)
   return card
 }
 
@@ -126,14 +233,26 @@ function reschedule(id) {
   const key = profileId(id)
   clearTimeout(timers.get(key))
   timers.delete(key)
+  nextAt.delete(key)
   const settings = getSettings(key)
-  if (settings.mode === 'companion' || !callbacks.isPetActive?.(key)) return
-  const tick = () => {
-    showNext(key)
-    const latest = getSettings(key)
-    if (latest.mode !== 'companion') timers.set(key, setTimeout(tick, latest.intervalSeconds * 1000))
+  if (settings.mode === 'companion' || !callbacks.isPetActive?.(key)) {
+    current.delete(key); currentTokens.delete(key)
+    emit(key, false)
+    return
   }
-  timers.set(key, setTimeout(tick, 800))
+  if (paused.has(key)) { emit(key, false); return }
+  const tick = () => {
+    const latest = getSettings(key)
+    if (latest.mode === 'companion' || !callbacks.isPetActive?.(key) || paused.has(key)) { nextAt.delete(key); return }
+    const duration = latest.intervalSeconds * 1000
+    nextAt.set(key, Date.now() + duration)
+    timers.set(key, setTimeout(tick, duration))
+    showNext(key)
+  }
+  const duration = current.has(key) ? settings.intervalSeconds * 1000 : 800
+  nextAt.set(key, Date.now() + duration)
+  timers.set(key, setTimeout(tick, duration))
+  emit(key, false)
 }
 
 function calculateReview(card, rating) {
@@ -191,10 +310,36 @@ function review(id, itemId, rating) {
     safeRating,
     next.elapsedDays,
   )
-  if (Number(current.get(key)) === Number(card.itemId)) current.delete(key)
+  const wasCurrent = Number(current.get(key)) === Number(card.itemId)
+  if (wasCurrent) { current.delete(key); currentTokens.delete(key) }
   emit(key)
-  setTimeout(() => showNext(key, true), 160)
+  if (wasCurrent && !paused.has(key)) {
+    clearTimeout(timers.get(key))
+    nextAt.set(key, Date.now() + 160)
+    timers.set(key, setTimeout(() => { showNext(key, true); reschedule(key); emit(key, false) }, 160))
+  }
   return saved
+}
+
+function executeAction(id, action, expectedToken) {
+  const key = profileId(id)
+  if (!ACTIONS.includes(action)) throw new Error(t('pet.studyInvalidAction'))
+  const knownIds = callbacks.getKnownPetIds?.()
+  if (knownIds && !knownIds.includes(key)) return { success: false, reason: 'target-missing' }
+  if (action === 'quickAdd') { openQuickAdd(key); return { success: true } }
+  if (action === 'switchMode') return switchMode(key)
+  const state = runtime(key)
+  if (!state.active) return { success: false, reason: 'inactive' }
+  if (action === 'togglePause') {
+    if (paused.has(key)) paused.delete(key); else paused.add(key)
+    reschedule(key)
+    if (state.current) callbacks.showBubble?.(key, formatCard(state.current), 9000, { itemId: state.current.itemId, token: state.token, paused: paused.has(key) })
+    return { success: true, ...emit(key, false) }
+  }
+  if (action === 'next') { showNext(key, true); reschedule(key); return { success: true, ...emit(key, false) } }
+  if (!state.current || (expectedToken != null && expectedToken !== state.token)) return { success: false, reason: 'stale' }
+  review(key, state.current.itemId, ['reviewAgain', 'reviewHard', 'reviewGood', 'reviewEasy'].indexOf(action) + 1)
+  return { success: true }
 }
 
 function add(id, entry) {
@@ -213,6 +358,7 @@ function search(id, options) {
 
 function remove(id, itemId) {
   const result = petStudyDao.remove(itemId, profileId(id))
+  if (current.get(profileId(id)) === itemId) { current.delete(profileId(id)); currentTokens.delete(profileId(id)) }
   emit(id)
   return result
 }
@@ -303,10 +449,11 @@ function getVisibilityShortcut() {
 function usesShortcut(accelerator) {
   const id = shortcutId(accelerator)
   if (!id) return false
+  if (getCustomShortcuts().some(item => item.accelerator && shortcutId(item.accelerator) === id)) return true
   const ids = new Set([profileId(), ...(callbacks.getActivePetIds?.() || []), ...Object.keys(allSettings())])
   return [...ids].some(key => {
     const settings = getSettings(key)
-    return [settings.quickAddShortcut, settings.modeSwitchShortcut].some(value => shortcutId(value) === id)
+    return [settings.quickAddShortcut, settings.modeSwitchShortcut, ...settings.customShortcuts.map(item => item.accelerator)].some(value => shortcutId(value) === id)
   })
 }
 
@@ -324,7 +471,7 @@ function registerVisibility(accel) {
   if (accel && shortcutId(registeredShortcuts.visibility) === shortcutId(accel) && globalShortcut.isRegistered(registeredShortcuts.visibility)) return
   if (accel) {
     let registered
-    try { registered = globalShortcut.register(accel, () => callbacks.toggleVisibility?.()) }
+    try { registered = globalShortcut.register(accel, () => { if (!require('./shortcutRecording.cjs').active()) callbacks.toggleVisibility?.() }) }
     catch (_) { throw new Error(t('pet.visibilityShortcutInvalid')) }
     if (!registered) throw new Error(t('pet.visibilityShortcutOccupied'))
   }
@@ -341,11 +488,23 @@ function setVisibilityShortcut(value) {
 }
 
 function shortcutTarget() {
-  const ids = callbacks.getActivePetIds?.() || []
+  const ids = (callbacks.getActivePetIds?.() || []).filter(id => callbacks.isPetActive?.(id) !== false)
   return ids.find((id) => getSettings(id).mode !== 'companion') || ids[0]
 }
 
 function dispatchStudyShortcut(accel) {
+  if (require('./shortcutRecording.cjs').active()) return
+  const global = getCustomShortcuts().find(item => item.accelerator && shortcutId(item.accelerator) === shortcutId(accel))
+  if (global) {
+    try { Promise.resolve(executeCustomAction(global)).catch(error => console.warn('[shortcut] action failed:', error.message)) }
+    catch (error) { console.warn('[shortcut] action failed:', error.message) }
+    return
+  }
+  for (const id of callbacks.getActivePetIds?.() || []) {
+    if (callbacks.isPetActive?.(id) === false) continue
+    const item = getSettings(id).customShortcuts.find(item => item.accelerator && shortcutId(item.accelerator) === shortcutId(accel))
+    if (item) { executeAction(id, item.action); return }
+  }
   const target = shortcutTarget()
   if (!target) return
   const settings = getSettings(target)
@@ -353,7 +512,7 @@ function dispatchStudyShortcut(accel) {
   else if (shortcutId(settings.modeSwitchShortcut) === shortcutId(accel)) setImmediate(() => switchMode(target))
 }
 
-function syncShortcut(atomic = false) {
+function syncShortcut(atomic = false, requiredSlots) {
   try { registerVisibility(String(settingsDao.get('petVisibilityShortcut') || '')) }
   catch (error) { console.warn('[pet] visibility shortcut:', error.message) }
   const target = shortcutTarget()
@@ -362,7 +521,13 @@ function syncShortcut(atomic = false) {
     ['quickAdd', settings.quickAddShortcut || ''],
     ['modeSwitch', settings.modeSwitchShortcut || ''],
   ]
-  const owned = new Map(['quickAdd', 'modeSwitch'].map(kind => [shortcutId(registeredShortcuts[kind]), registeredShortcuts[kind]]).filter(([id]) => id))
+  for (const item of getCustomShortcuts()) entries.push([`global:${item.id}`, item.accelerator])
+  for (const id of callbacks.getActivePetIds?.() || []) {
+    if (callbacks.isPetActive?.(id) === false) continue
+    for (const item of getSettings(id).customShortcuts) entries.push([`custom:${JSON.stringify([id, item.id])}`, item.accelerator])
+  }
+  const managed = Object.keys(registeredShortcuts).filter(kind => kind !== 'visibility')
+  const owned = new Map(managed.map(kind => [shortcutId(registeredShortcuts[kind]), registeredShortcuts[kind]]).filter(([id]) => id))
   const pending = []
   const failures = []
   for (const [kind, accel] of entries) {
@@ -375,7 +540,7 @@ function syncShortcut(atomic = false) {
       console.warn(`[pet-study] ${kind} 快捷键注册失败:`, error.message)
     }
   }
-  if (atomic && failures.length) {
+  if (atomic && failures.some(kind => !requiredSlots || requiredSlots.has(kind))) {
     for (const accel of pending) globalShortcut.unregister(accel)
     return failures
   }
@@ -384,7 +549,9 @@ function syncShortcut(atomic = false) {
     if (failures.includes(kind)) continue
     registeredShortcuts[kind] = accel
   }
-  const retained = new Set(['quickAdd', 'modeSwitch'].map(kind => shortcutId(registeredShortcuts[kind])))
+  const desired = new Set(entries.map(([kind]) => kind))
+  for (const kind of managed) if (!desired.has(kind)) delete registeredShortcuts[kind]
+  const retained = new Set(Object.keys(registeredShortcuts).filter(kind => kind !== 'visibility').map(kind => shortcutId(registeredShortcuts[kind])))
   for (const [id, accel] of owned) if (!retained.has(id)) globalShortcut.unregister(accel)
   return failures
 }
@@ -398,6 +565,10 @@ function init(nextCallbacks) {
 function shutdown() {
   for (const timer of timers.values()) clearTimeout(timer)
   timers.clear()
+  nextAt.clear()
+  current.clear()
+  currentTokens.clear()
+  paused.clear()
   for (const kind of Object.keys(registeredShortcuts)) {
     if (registeredShortcuts[kind]) globalShortcut.unregister(registeredShortcuts[kind])
     registeredShortcuts[kind] = ''
@@ -406,6 +577,8 @@ function shutdown() {
 
 module.exports = {
   MODES,
+  ACTIONS,
+  CUSTOM_ACTIONS,
   init,
   shutdown,
   getSettings,
@@ -429,4 +602,9 @@ module.exports = {
   getVisibilityShortcut,
   setVisibilityShortcut,
   usesShortcut,
+  snapshot,
+  executeAction,
+  getCustomShortcuts,
+  setCustomShortcuts,
+  removeTargetShortcuts,
 }

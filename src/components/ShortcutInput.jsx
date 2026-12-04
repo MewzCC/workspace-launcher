@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Check, Keyboard, LoaderCircle, X } from 'lucide-react'
 import { useT } from '../hooks/useT'
+import { shortcutApi } from '../lib/ipc'
 import './ShortcutInput.css'
 
 const MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta'])
@@ -63,11 +64,14 @@ export default function ShortcutInput({
   ariaLabel = '',
   placeholder = '',
   recordingMessage = '',
-  hint = ''
+  hint
 }) {
   const t = useT()
   const [invalid, setInvalid] = useState(false)
   const [recording, setRecording] = useState(false)
+  const recordingRef = useRef(false)
+  const record = value => { recordingRef.current = value; setRecording(value); shortcutApi.setRecording(value) }
+  useEffect(() => () => { if (recordingRef.current) shortcutApi.setRecording(false) }, [])
 
   const clear = () => {
     setInvalid(false)
@@ -97,6 +101,9 @@ export default function ShortcutInput({
 
   const message = error || (invalid ? t('workspaces.shortcutInvalid') : validationMessage)
   const displayStatus = error || invalid ? 'error' : validationStatus
+  const helperText = recording
+    ? recordingMessage || t('workspaces.shortcutRecording')
+    : message || (hint ?? t('workspaces.shortcutHint'))
 
   return (
     <div className={`shortcut-field ${displayStatus ? `is-${displayStatus}` : ''}`}>
@@ -105,8 +112,8 @@ export default function ShortcutInput({
           type="button"
           className={`shortcut-recorder ${recording ? 'recording' : ''}`}
           onKeyDown={handleKeyDown}
-          onFocus={() => { setRecording(true); setInvalid(false) }}
-          onBlur={() => setRecording(false)}
+          onFocus={() => { record(true); setInvalid(false) }}
+          onBlur={() => record(false)}
           aria-label={ariaLabel || t('workspaces.shortcut')}
           title={value}
         >
@@ -129,15 +136,13 @@ export default function ShortcutInput({
           </button>
         )}
       </div>
-      <p
+      {helperText && <p
         className={`shortcut-hint ${displayStatus}`}
         role={displayStatus === 'error' ? 'alert' : 'status'}
         aria-live="polite"
       >
-        {recording
-          ? recordingMessage || t('workspaces.shortcutRecording')
-          : message || hint || t('workspaces.shortcutHint')}
-      </p>
+        {helperText}
+      </p>}
     </div>
   )
 }

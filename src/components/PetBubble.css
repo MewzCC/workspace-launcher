@@ -63,6 +63,7 @@ body.pet-bubble-window-body::after { display: none; }
 .pet-floating-bubble__reset { flex: 0 0 24px; justify-content: center; cursor: pointer; }
 .pet-floating-bubble__toolbar button:hover { color: var(--brand-foreground); background: color-mix(in srgb, var(--brand-primary) 10%, transparent); }
 .pet-floating-bubble__toolbar button:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+.pet-floating-bubble--study .pet-bubble-md { max-height: calc(var(--pet-bubble-max-height, 400px) - 152px); }
 
 html.dark .pet-floating-bubble,
 html:not(.light):not(.dark) .pet-floating-bubble {

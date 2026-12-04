@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 contextBridge.exposeInMainWorld('api', {
   version: process.env.LAUNCHPAD_VERSION || '0.0.0',
+  navigationReady: () => ipcRenderer.send('app:navigationReady'),
   // 工作空间相关接口
   workspace: {
     list: () => ipcRenderer.invoke('workspace:list'),
@@ -16,6 +17,9 @@ contextBridge.exposeInMainWorld('api', {
     close: (id) => ipcRenderer.invoke('workspace:close', id)
   },
   shortcut: {
+    getCustom: () => ipcRenderer.invoke('shortcut:custom:get'),
+    setCustom: (items) => ipcRenderer.invoke('shortcut:custom:set', items),
+    setRecording: (value) => ipcRenderer.send('shortcut:recording', value),
     update: (workspaceId, accelerator) => ipcRenderer.invoke('shortcut:update', workspaceId, accelerator),
     status: () => ipcRenderer.invoke('shortcut:status'),
     validate: (accelerator, workspaceId) =>
@@ -174,6 +178,7 @@ contextBridge.exposeInMainWorld('api', {
     getInteractionMemories: (petAId, petBId) => ipcRenderer.invoke('pet:interaction:memories', petAId, petBId),
     clearInteractionMemories: (petAId, petBId) => ipcRenderer.invoke('pet:interaction:clearMemories', petAId, petBId),
     studyGet: (instanceId) => ipcRenderer.invoke('pet:study:get', instanceId),
+    studyAction: (instanceId, action, token) => ipcRenderer.invoke('pet:study:action', instanceId, action, token),
     studyUpdateSettings: (instanceId, settings) => ipcRenderer.invoke('pet:study:updateSettings', instanceId, settings),
     studyAdd: (instanceId, entry) => ipcRenderer.invoke('pet:study:add', instanceId, entry),
     studyAddWithAI: (instanceId, request) => ipcRenderer.invoke('pet:study:addWithAI', instanceId, request),

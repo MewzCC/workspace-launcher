@@ -257,6 +257,9 @@ const acceptedPayloads = {
   'workspace:create': [{ name: '开发', description: '', icon: '🚀', shortcut: 'Ctrl+Alt+D', software: [{ software_id: 1, launch_order: 1, delay_ms: 0 }, { software_id: 2 }] }],
   'workspace:update': [3, { name: 'x', software: [] }],
   'shortcut:update': [3, 'Ctrl+Alt+Y'],
+  'shortcut:recording': [true],
+  'shortcut:custom:get': [],
+  'shortcut:custom:set': [[{id:'settings',action:'openSettings',accelerator:'Ctrl+Alt+Shift+S',targetId:''}]],
   'workspace:launch': [3, { restartRunning: true }],
   'workspace:launch#2': [3, {}],
   'workspace:close': [3],
@@ -317,6 +320,8 @@ const acceptedPayloads = {
   'pet:importModel': ['D:\\models\\pet.json'],
   'pet:selectModel': ['builtin-launchbot'],
   'pet:study:search': ['builtin-launchbot', { language: 'en', query: '验证', limit: 25, offset: 0 }],
+  'pet:study:action': ['builtin-launchbot', 'reviewGood', 'current-token'],
+  'pet:study:updateSettings#custom': ['builtin-launchbot', { customShortcuts: [{ id: 'review-good', action: 'reviewGood', accelerator: 'Ctrl+Alt+Shift+1' }] }],
   'pet:study:updateSettings': ['builtin-launchbot', { quickAddShortcut: 'CommandOrControl+Alt+W', modeSwitchShortcut: 'CommandOrControl+Alt+M', ignoredField: true }],
   'pet:study:validateShortcut': ['builtin-launchbot', 'CommandOrControl+Alt+M', 'modeSwitch']
 }
@@ -378,7 +383,9 @@ const attackPayloads = {
   'ai:memory:create#置信度越界': [{ content: 'x', confidence: 99 }],
   'pet:study:search#分页非法': ['builtin-launchbot', { language: 'en', offset: -1 }],
   'pet:study:search#关键词超长': ['builtin-launchbot', { language: 'en', query: 'x'.repeat(201) }],
-  'pet:study:validateShortcut#类型非法': ['builtin-launchbot', 'Ctrl+Alt+M', 'delete-all']
+  'pet:study:validateShortcut#类型非法': ['builtin-launchbot', 'Ctrl+Alt+M', 'delete-all'],
+  'pet:study:action#未知操作': ['builtin-launchbot', 'run-shell'],
+  'pet:study:updateSettings#快捷操作无效': ['builtin-launchbot', { customShortcuts: [{ id: 'x', action: 'run-shell', accelerator: 'Ctrl+Z' }] }]
 }
 for (const [name, args] of Object.entries(attackPayloads)) {
   const [channel] = name.split('#')
